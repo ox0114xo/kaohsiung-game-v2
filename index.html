@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1118">
+<title>高雄發大財 v2 真實路網（測試版）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Monoton&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE  occasion：遊戲，一個完整的視覺世界——熱帶海港，黃昏轉入霓虹夜
+   IDEA   八〇年代海濱霓虹城市；介面像計程車儀表板與霓虹招牌
+   PICTURE 即時 3D 城市本身滿版；標題畫面是碼頭外海的黃昏運鏡
+   COLOUR 深海青黑玻璃面板、珊瑚紅 #ff4f7b 重點、湛藍 #2ef2ff 輔助、暖奶油色文字
+   TYPE   Monoton 霓虹字標、Bungee 數字、Noto Sans TC 中文
+   LAYOUT 左上小地圖、右上金錢時鐘通緝、上方中央任務；手機：雙拇指佔左右下角，車速在下方中央 */
+:root{color-scheme:dark;--ink:#fff4e6;--coral:#ff4f7b;--aqua:#2ef2ff;--sun:#ffb347;--panel:rgba(8,19,27,.66);--edge:rgba(255,255,255,.14);
+  --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);
+  --tc:"Noto Sans TC","PingFang TC","Heiti TC","Microsoft JhengHei",sans-serif;--num:"Bungee","Noto Sans TC",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#0b1118;color:var(--ink);font:16px/1.5 var(--tc);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+#app{position:fixed;inset:0;overflow:hidden}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
+.off{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--aqua);outline-offset:3px}
+/* ---------- HUD ---------- */
+#hud{position:absolute;inset:0;pointer-events:none;z-index:2}
+#mapbox{position:absolute;left:calc(12px + var(--sl));top:calc(12px + var(--st));width:clamp(112px,22vmin,172px);aspect-ratio:1;border-radius:50%;box-shadow:0 6px 22px rgba(0,0,0,.45)}
+#map{width:100%;height:100%;display:block;border-radius:50%}
+#hpbar{position:absolute;left:calc(22px + var(--sl));top:calc(18px + var(--st) + clamp(112px,22vmin,172px));width:calc(clamp(112px,22vmin,172px) - 20px);height:6px;border-radius:3px;background:rgba(0,0,0,.5);overflow:hidden}
+#hpbar s{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff4f5e,#ff8a65)}
+#street{position:absolute;left:calc(22px + var(--sl) + clamp(112px,22vmin,172px));top:calc(var(--st) + clamp(112px,22vmin,172px) - 34px);display:grid;justify-items:start;gap:1px;max-width:calc(100vw - 2*clamp(112px,22vmin,172px) - 60px);text-shadow:0 2px 0 #000b,0 0 10px #000c}
+#street b{font:900 clamp(15px,2.7vmin,21px)/1.15 var(--tc);color:#fff;letter-spacing:.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#street span{font:700 clamp(11px,1.8vmin,13px)/1.25 var(--tc);color:#ffe2b3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#street.pop{animation:stpop .55s ease-out}
+@keyframes stpop{0%{opacity:0;transform:translateX(-10px)}100%{opacity:1;transform:none}}
+#stats{position:absolute;right:calc(68px + var(--sr));top:calc(10px + var(--st));display:grid;justify-items:end;gap:2px;text-shadow:0 2px 0 #0008,0 0 12px #0009}
+#money{font:clamp(22px,3.6vmin,30px)/1 var(--num);color:#b9ffd2;letter-spacing:.02em}
+#clock{font:clamp(14px,2.2vmin,17px)/1.2 var(--num);color:#ffe2b3}
+#wanted{display:flex;gap:5px;margin-top:4px}
+#wanted i{width:16px;height:9px;border-radius:3px;background:rgba(255,255,255,.18);border:1px solid rgba(0,0,0,.4)}
+#wanted i.on{background:linear-gradient(90deg,#ff3344 50%,#3388ff 50%);box-shadow:0 0 10px #ff3344aa}
+#wanted i.on.dim{opacity:.35}
+#wanted.pulse{animation:pulse .6s ease-out 2}
+@keyframes pulse{50%{transform:scale(1.25)}}
+#bMenu{pointer-events:auto;position:absolute;right:calc(12px + var(--sr));top:calc(12px + var(--st));width:44px;height:44px;border-radius:12px;border:1px solid var(--edge);background:var(--panel);display:grid;place-items:center}
+#bMenu svg{width:20px;height:20px;fill:var(--ink)}
+#obj{position:absolute;left:50%;top:calc(12px + var(--st));transform:translateX(-50%);max-width:min(560px,calc(100vw - 2*clamp(130px,26vmin,200px)));padding:8px 14px 10px;border-radius:14px;background:var(--panel);border:1px solid var(--edge);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;overflow:hidden}
+#objT{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#objTime{font:18px/1 var(--num);color:var(--sun)}
+#objTime.warn{color:#ff5a6a;animation:pulse .5s infinite}
+#objBar{grid-column:1/-1;height:3px;border-radius:2px;background:linear-gradient(90deg,var(--coral),var(--sun));width:100%}
+#toasts{position:absolute;left:50%;top:calc(76px + var(--st));transform:translateX(-50%);display:grid;justify-items:center;gap:6px;width:min(92vw,520px)}
+#toasts .t{padding:8px 16px;border-radius:999px;background:rgba(8,19,27,.82);border:1px solid var(--edge);font-weight:700;font-size:15px;text-align:center;transition:opacity .5s,transform .5s;animation:tin .35s ease-out}
+#toasts .t.out{opacity:0;transform:translateY(-8px)}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+#big{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%) scale(.9);text-align:center;opacity:0;transition:opacity .35s,transform .35s;width:90vw}
+#big.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#bigT{display:block;font:900 clamp(40px,9vmin,76px)/1.05 var(--tc);color:#fff;letter-spacing:.02em;text-shadow:0 0 18px var(--coral),0 0 42px #ff4f7baa,0 4px 0 #000a}
+#bigS{display:block;margin-top:8px;font:clamp(18px,3.4vmin,26px)/1.2 var(--num);color:#b9ffd2;text-shadow:0 2px 0 #000a}
+#veh{position:absolute;left:50%;bottom:calc(14px + var(--sb));transform:translateX(-50%);display:grid;grid-template-columns:auto auto;align-items:end;gap:0 6px;text-shadow:0 2px 0 #000a,0 0 10px #0009}
+#spd{font:clamp(30px,6vmin,44px)/1 var(--num);color:#fff}
+#veh>span{font:13px/1.6 var(--num);color:#ffe2b3}
+#vname{grid-column:1/-1;font-style:normal;font-size:13px;font-weight:700;opacity:.85;text-align:center}
+#vhp{grid-column:1/-1;height:4px;border-radius:2px;background:rgba(0,0,0,.5);overflow:hidden;margin-top:3px}
+#vhp s{display:block;height:100%;width:100%;background:#5cff9a}
+#hint{position:absolute;left:50%;bottom:calc(96px + var(--sb));transform:translateX(-50%);padding:7px 14px;border-radius:999px;background:rgba(255,79,123,.9);font-weight:900;font-size:15px;white-space:nowrap;box-shadow:0 0 18px #ff4f7b88}
+#hurt{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(255,30,50,.55))}
+#hurt.on{animation:hurt .6s ease-out}
+@keyframes hurt{from{opacity:1}to{opacity:0}}
+#fade{position:absolute;inset:0;background:#05070b;opacity:0;pointer-events:none;transition:opacity .8s;z-index:3}
+#fade.on{opacity:.82}
+/* ---------- 觸控 ---------- */
+#touch{position:absolute;inset:0;z-index:1}
+#camzone{position:absolute;left:40%;right:0;top:0;bottom:0}
+#joyzone{position:absolute;left:0;bottom:0;width:40%;top:calc(30px + clamp(112px,22vmin,172px) + var(--st))}
+#joy{position:absolute;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:radial-gradient(circle,rgba(255,255,255,.08),rgba(255,255,255,.02));opacity:.35;transition:opacity .15s;pointer-events:none;left:calc(96px + var(--sl));top:calc(100% - 100px - var(--sb))}
+#joy.on{opacity:1}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:rgba(255,244,230,.85);box-shadow:0 0 16px rgba(46,242,255,.5);transform:translate(-50%,-50%)}
+.pad{position:absolute;right:calc(14px + var(--sr));bottom:calc(14px + var(--sb));width:280px;height:230px;pointer-events:none}
+.b{pointer-events:auto;position:absolute;display:grid;place-items:center;align-content:center;gap:1px;border-radius:50%;border:2px solid rgba(255,255,255,.28);background:rgba(8,19,27,.55);font-weight:900;font-size:12px;touch-action:none;transition:transform .08s,background .08s}
+.b svg{width:26px;height:26px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.b span{line-height:1}
+.b.down{transform:scale(.92);background:rgba(255,79,123,.55)}
+.b.glow{border-color:var(--coral);box-shadow:0 0 18px #ff4f7bcc;animation:pulse 1.2s infinite}
+#car .gas{right:0;bottom:0;width:92px;height:92px;background:rgba(46,242,255,.22);border-color:rgba(46,242,255,.7)}
+#car .br{right:104px;bottom:4px;width:74px;height:74px}
+#foot .at{right:96px;bottom:96px;width:80px;height:80px;border-color:#ff6b6b}
+#foot .wp{right:186px;bottom:24px;width:60px;height:60px}
+#foot .wp span{font-size:10px}
+#transit{position:absolute;inset:0;z-index:7;display:grid;place-items:center;background:#000a}
+#transit.off,#transit2.off{display:none}
+#transit2{position:absolute;inset:0;z-index:7;display:grid;place-items:center;background:#000a}
+#transit2 .tbox{width:min(92vw,520px);background:#141a24;border:1px solid #fff3;border-radius:16px;padding:14px;color:#fff}
+#transit2 h3{margin:0 0 10px;font:900 17px var(--tc)}
+#transit2 .tlist{display:grid;gap:8px}
+#transit2 .tst{padding:12px;border-radius:10px;border:0;color:#fff;font:800 15px var(--tc);background:#2a8a3e}
+#transit2 .tclose{margin-top:12px;width:100%;padding:10px;border-radius:10px;border:0;background:#fff2;color:#fff;font:800 14px var(--tc)}
+#transit .tbox{width:min(92vw,560px);max-height:84vh;overflow:auto;background:#141a24;border:1px solid #fff3;border-radius:16px;padding:14px;color:#fff}
+#transit h3{margin:0 0 10px;font:900 17px var(--tc)}
+#transit .tlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+#transit .tst{padding:10px 8px;border-radius:10px;border:0;color:#fff;font:800 14px var(--tc);text-align:left;background:#2a3140}
+#transit .tst b{display:block;font-size:11px;opacity:.85}
+#transit .tst.r{background:#b81c15}#transit .tst.o{background:#c97800}#transit .tst.x{background:linear-gradient(90deg,#b81c15,#c97800)}#transit .tst.c{background:#2a8a3e}
+#transit .tclose{margin-top:12px;width:100%;padding:10px;border-radius:10px;border:0;background:#fff2;color:#fff;font:800 14px var(--tc)}
+#talkB{position:absolute;left:50%;bottom:calc(140px + var(--sb));transform:translateX(-50%);padding:9px 18px;border-radius:999px;border:0;background:#2e9a5a;color:#fff;font:900 15px var(--tc);box-shadow:0 0 14px #2e9a5a88;pointer-events:auto}
+#talkB.off{display:none}
+#casino,#chat{position:absolute;inset:0;z-index:7;display:grid;place-items:center;background:#000b}
+#casino.off,#chat.off{display:none}
+#casino .cbox,#chat .xbox{width:min(92vw,520px);max-height:86vh;overflow:auto;background:#1a1220;border:1px solid #ffd20066;border-radius:16px;padding:16px;color:#fff;text-align:center}
+#casino h3,#chat h3{margin:0 0 6px;font:900 19px var(--tc);color:#ffd200}
+#casino .cmsg{min-height:22px;font:700 14px var(--tc);color:#ffe2b3}
+#casino button,#chat button{margin:4px;padding:10px 14px;border-radius:10px;border:0;background:#fff2;color:#fff;font:800 14px var(--tc)}
+#casino .cbet button.on{background:#ffd200;color:#1a1220}
+#casino .cgo{background:#c8102e}
+#casino .cslot{font-size:52px;letter-spacing:8px;margin:10px 0}
+#casino .cdice{font-size:22px;min-height:30px}
+#chat .xbox{text-align:left;border-color:#2e9a5a88}
+#chat h3{color:#7dffb0}
+#chat .xlog{height:min(46vh,320px);overflow:auto;background:#0006;border-radius:10px;padding:8px;font:600 15px/1.5 var(--tc)}
+#chat .xlog p{margin:6px 0}
+#chat .xlog b{color:#ffd23f}
+#chat .xin{display:flex;gap:6px;margin-top:8px}
+#chat input{flex:1;padding:10px;border-radius:10px;border:0;font:600 15px var(--tc)}
+#sub{position:absolute;left:50%;bottom:calc(150px + var(--sb));transform:translateX(-50%);max-width:min(86vw,640px);padding:6px 14px;border-radius:10px;background:#000a;color:#fff;font:700 clamp(14px,2.4vmin,18px)/1.35 var(--tc);text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+#sub.on{opacity:1}
+#sub b{color:#ffd23f}
+#car .br span{font-size:11px;letter-spacing:-.02em}
+#car .hb{right:100px;bottom:90px;width:66px;height:66px}
+#car .ex{right:14px;bottom:110px;width:60px;height:60px}
+#car .hn{right:190px;bottom:10px;width:54px;height:54px}
+#foot .jp{right:0;bottom:0;width:84px;height:84px;background:rgba(46,242,255,.2);border-color:rgba(46,242,255,.65)}
+#foot .sp{right:98px;bottom:6px;width:72px;height:72px}
+#foot .en{right:14px;bottom:100px;width:64px;height:64px}
+/* ---------- 標題 / 載入 / 選單 ---------- */
+.screen{position:absolute;inset:0;z-index:5;display:grid;padding:max(20px,var(--st)) max(20px,var(--sr)) max(20px,var(--sb)) max(20px,var(--sl))}
+#loading{background:radial-gradient(ellipse at 70% 80%,#3a1838,#0b1118 70%);place-items:center;text-align:center}
+#title{background:linear-gradient(90deg,rgba(8,10,24,.82) 0%,rgba(8,10,24,.45) 42%,transparent 70%);align-items:center}
+.wm{margin:0;line-height:1}
+.wm .zh{display:block;font:900 clamp(56px,13vmin,112px)/1 var(--tc);letter-spacing:.04em;background:linear-gradient(180deg,#ffd2a6 0%,#ff7a8a 55%,#ff3d7f 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(255,79,123,.55))}
+.wm .en{display:block;margin-top:10px;font:400 clamp(24px,5.2vmin,44px)/1 "Monoton",var(--num);color:var(--aqua);letter-spacing:.06em;text-shadow:0 0 14px rgba(46,242,255,.7)}
+.tbox{max-width:520px;display:grid;gap:18px}
+.tbox p{margin:0;font-size:17px;line-height:1.55;color:#ffe9d6;max-width:30em}
+#play{justify-self:start;min-height:56px;padding:0 34px;border-radius:16px;border:0;background:var(--coral);color:#fff;font:900 20px/1 var(--tc);letter-spacing:.08em;box-shadow:0 8px 28px rgba(255,79,123,.5),inset 0 -3px 0 rgba(0,0,0,.2)}
+#play:active{transform:translateY(2px)}
+.tbox small{font-size:13px;color:#cfd8dc}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.row>span{font-weight:700;font-size:14px;min-width:3em;color:#ffe2b3}
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:12px;overflow:hidden;background:rgba(0,0,0,.25)}
+.seg button{min-height:44px;min-width:52px;padding:0 12px;border:0;background:transparent;font-weight:700;font-size:15px}
+.seg button+button{border-left:1px solid var(--edge)}
+.seg button.sel{background:var(--aqua);color:#062028}
+.lbox{display:grid;gap:18px;justify-items:center;width:min(420px,88vw)}
+.bar{width:100%;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+#lbar{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--coral),var(--sun));transition:width .25s}
+#lmsg{margin:0;font-size:15px;color:#ffe2b3}
+#menu{background:rgba(5,9,14,.62);place-items:center}
+.panel{width:min(480px,100%);max-height:100%;overflow:auto;padding:22px;border-radius:20px;background:rgba(10,22,30,.94);border:1px solid var(--edge);display:grid;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.panel h2{margin:0;font:900 32px/1.05 var(--tc)}
+#mStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#mStats div{padding:10px;border-radius:12px;background:rgba(255,255,255,.06);display:grid;gap:2px}
+#mStats b{font:20px/1 var(--num);color:#b9ffd2;white-space:nowrap}
+#mStats span{font-size:13px;color:#cfd8dc}
+.mb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.mb button{min-height:48px;border-radius:12px;border:1px solid var(--edge);background:rgba(255,255,255,.06);font-weight:700;font-size:15px}
+.mb .primary{background:var(--coral);border-color:transparent;color:#fff}
+details{font-size:14px;color:#dfe6e9}
+summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center}
+details ul{margin:6px 0 0;padding-left:1.2em;line-height:1.7}
+.note{font-size:13px;color:#9fb0b8;margin:0}
+@media (max-width:600px){.tbox{gap:14px}.tbox p{font-size:16px}#title{background:linear-gradient(180deg,rgba(8,10,24,.85) 0%,rgba(8,10,24,.5) 60%,transparent 100%);align-items:start}}
+@media (max-height:430px){#toasts{top:calc(64px + var(--st))}#hint{bottom:calc(80px + var(--sb))}.pad{transform:scale(.88);transform-origin:right bottom}.tbox{gap:12px}.wm .zh{font-size:clamp(44px,15vh,80px)}}
+@media (orientation:portrait){
+  #sub{bottom:calc(372px + var(--sb))}
+  #talkB{bottom:calc(318px + var(--sb))}
+  #veh{left:calc(16px + var(--sl));transform:none;bottom:auto;top:calc(34px + clamp(112px,22vmin,172px) + var(--st));justify-items:start}
+  #vname{text-align:start}
+  #obj{top:calc(26px + clamp(112px,22vmin,172px) + var(--st));max-width:92vw;left:auto;right:calc(12px + var(--sr));transform:none}
+  #toasts{top:calc(96px + clamp(112px,22vmin,172px) + var(--st))}
+  #hint{bottom:calc(260px + var(--sb))}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl" tabindex="0"></canvas>
+
+  <div id="hud" class="off">
+    <div id="mapbox"><canvas id="map" width="300" height="300" aria-label="小地圖"></canvas></div>
+    <div id="hpbar" class="off"><s></s></div>
+    <div id="sub" aria-live="polite"></div>
+    <div id="street" aria-live="polite"><b id="stZh"></b><span id="stEn"></span></div>
+    <div id="stats"><div id="money">$0</div><div id="clock">17:30</div><div id="wanted" aria-label="通緝等級"><i></i><i></i><i></i><i></i><i></i></div></div>
+    <button id="bMenu" aria-label="暫停選單"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg></button>
+    <div id="obj" class="off"><span id="objT"></span><b id="objTime">0:00</b><i id="objBar"></i></div>
+    <div id="toasts"></div>
+    <div id="big"><b id="bigT"></b><span id="bigS"></span></div>
+    <div id="veh" class="off"><b id="spd">0</b><span>km/h</span><em id="vname"></em><i id="vhp"><s></s></i></div>
+    <div id="hint" class="off"></div>
+    <div id="hurt"></div>
+  </div>
+
+  <div id="touch" class="off">
+    <div id="camzone"></div>
+    <div id="joyzone"></div>
+    <div id="joy"><div id="knob"></div></div>
+    <div id="foot" class="pad">
+      <button data-k="atk" class="b at" aria-label="攻擊"><svg viewBox="0 0 24 24"><path d="M7 11V7a2 2 0 0 1 4 0v3m0-1V6a2 2 0 0 1 4 0v4m0-1a2 2 0 0 1 4 0v4c0 4-3 7-7 7h-1c-3 0-5-2-6-4l-2-4a1.6 1.6 0 0 1 2.6-1.8L7 14"/></svg><span>攻擊</span></button>
+      <button data-k="wpn" class="b wp" aria-label="換武器"><svg viewBox="0 0 24 24"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg><span id="wpn">拳頭</span></button>
+      <button data-k="jump" class="b jp" aria-label="跳"><svg viewBox="0 0 24 24"><path d="M12 19V6M6 11l6-6 6 6M5 21h14"/></svg><span>跳</span></button>
+      <button data-k="sprint" class="b sp" aria-label="衝刺"><svg viewBox="0 0 24 24"><path d="M5 6l6 6-6 6M12 6l6 6-6 6"/></svg><span>衝刺</span></button>
+      <button data-k="enter" id="bEnter" class="b en" aria-label="上車"><svg viewBox="0 0 24 24"><path d="M3 13l2-5h14l2 5v5H3zM6 18v2M18 18v2M3 13h18"/></svg><span>上車</span></button>
+    </div>
+    <div id="car" class="pad off">
+      <button data-k="gas" class="b gas" aria-label="油門"><svg viewBox="0 0 24 24"><path d="M12 20V5M6 11l6-6 6 6"/></svg><span>油門</span></button>
+      <button data-k="brake" class="b br" aria-label="煞車與倒車"><svg viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6"/></svg><span>煞車/倒車</span></button>
+      <button data-k="hb" class="b hb" aria-label="手煞車甩尾"><svg viewBox="0 0 24 24"><path d="M5 17c0-6 4-10 10-10h3M15 3l4 4-4 4"/></svg><span>甩尾</span></button>
+      <button data-k="enter" class="b ex" aria-label="下車"><svg viewBox="0 0 24 24"><path d="M14 4H6v16h8M10 12h11M17 8l4 4-4 4"/></svg><span>下車</span></button>
+      <button data-k="horn" class="b hn" aria-label="喇叭"><svg viewBox="0 0 24 24"><path d="M4 9h4l6-5v16l-6-5H4zM18 9c1.5 1.5 1.5 4.5 0 6"/></svg><span>喇叭</span></button>
+    </div>
+  </div>
+
+  <div id="title" class="screen off">
+    <div class="tbox">
+      <h1 class="wm"><span class="zh">高雄發大財</span><span class="en">KAOHSIUNG 2018 VISION</span></h1>
+      <p>虛構情境：把 2018 年高雄市長選舉期間，韓國瑜描繪的高雄全部蓋出來——愛情摩天輪、旗津賭場、F1 賽車、主題樂園、賽馬場、太平島油田、自經區港口。開車兜風、外銷送貨、跑 F1、載觀光客。</p>
+      <div class="row"><span>畫質</span><div class="seg" data-set="q"><button data-v="auto">自動</button><button data-v="low">低</button><button data-v="mid">中</button><button data-v="high">高</button></div></div>
+      <button id="play">開始遊戲</button>
+      <small>建議手機橫放；開車時有合成器電台，戴耳機更有感。</small>
+    </div>
+  </div>
+
+  <div id="loading" class="screen">
+    <div class="lbox">
+      <h1 class="wm"><span class="zh">高雄發大財</span><span class="en">KAOHSIUNG 2018 VISION</span></h1>
+      <div class="bar"><i id="lbar"></i></div>
+      <p id="lmsg">載入中…</p>
+    </div>
+  </div>
+
+  <div id="menu" class="screen off">
+    <div class="panel" role="dialog" aria-label="暫停選單">
+      <h2>暫停</h2>
+      <div id="mStats"></div>
+      <div class="row"><span>畫質</span><div class="seg" data-set="q"><button data-v="auto">自動</button><button data-v="low">低</button><button data-v="mid">中</button><button data-v="high">高</button></div></div>
+      <div class="row"><span>時間</span><div class="seg" data-set="t"><button data-v="cycle">循環</button><button data-v="dusk">黃昏</button><button data-v="day">白天</button><button data-v="night">夜晚</button></div></div>
+      <div class="row"><span>音效</span><div class="seg" data-set="s"><button data-v="1">開</button><button data-v="0">關</button></div></div>
+      <div class="row"><span>電台</span><div class="seg" data-set="r"><button data-v="1">開</button><button data-v="0">關</button></div></div>
+      <div class="mb"><button id="mResume" class="primary">繼續</button><button id="mUnstuck">卡住了？移到安全處</button></div>
+      <details>
+        <summary>操作說明</summary>
+        <ul>
+          <li>手機：左下拖曳移動或轉向；右半邊滑動轉鏡頭；開車用右下的油門、煞車（停住再按會倒車）、甩尾。</li>
+          <li>電腦：WASD 或方向鍵、滑鼠拖曳轉鏡頭、Shift 衝刺、空白鍵 跳／甩尾、F 上下車、H 喇叭、R 電台、Esc 暫停。</li>
+          <li>黃色標記外銷送貨（城裡接貨送到旗津自經區）、藍色標記 F1 街道賽（海濱大道起跑）；開計程車會有觀光客叫車；全城藏了 15 枚發財金。</li>
+          <li>路名照高雄實際順序：東西向由南到北是一心、二聖、三多、四維、五福、六合、七賢、八德、九如、十全路；南北向由海往內陸是濱海、成功、自強、中華、自立、中山／博愛、林森／自由、民族、大順路。路口號誌掛藍底路名牌，左上角顯示目前路名與行政區。</li>
+          <li>地標：南北流向的愛河（五福路高雄橋以南出海）、出海口的愛情摩天輪、85 大樓（自強三路）、六合夜市（六合二路）、高雄車站（中山／博愛交界）、中央公園、旗津跨港大橋（三多路往西）、旗津賭場、燈塔、自經區貨櫃港、海濱 F1 看台、主題樂園、賽馬場（十全路以北）、外海太平島油田。</li>
+          <li>車子撞壞會冒煙、只能慢慢開，記得下車換一台；卡住不動幾秒會自動拉回車道。</li>
+          <li>撞人、搶警車、衝撞警車會被通緝；躲出警察視線一段時間就能甩掉。</li>
+        </ul>
+      </details>
+      <p class="note">進度存在這個瀏覽器裡。畫質「低／中／高」影響陰影、泛光與車流量。</p>
+      <p class="note">人物模型與動作捕捉：Microsoft Rocketbox Avatar Library（MIT 授權，見 h/LICENSE-Rocketbox.txt）。</p>
+      <p class="note">地圖資料：© OpenStreetMap 貢獻者，ODbL 授權（高雄市區道路、水域、車站，2026 年資料，比例 1:4）。</p>
+      <p class="note">場景依 2018 年選舉期間新聞報導中的政見與發言虛構呈現，不代表任何建設已經實現或規劃中。</p>
+    </div>
+  </div>
+
+  <div id="fade"></div>
+</div>
+<script>
+  // 3D 引擎載入失敗（離線或被擋）時給出明確訊息
+  setTimeout(function () { if (!window.THREE) { var m = document.getElementById('lmsg'); if (m) m.textContent = '3D 引擎載入失敗，請確認網路後重新整理'; } }, 20000);
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module">
+  import * as NS from 'three';
+  import { Sky } from 'three/addons/objects/Sky.js';
+  import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+  import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+  import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+  import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+  import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+  import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+  window.THREE = Object.assign({}, NS, { Sky, EffectComposer, RenderPass, UnrealBloomPass, OutputPass, mergeGeometries, mergeVertices, toCreasedNormals, GLTFLoader });
+  const s = document.createElement('script'); s.src = 'game.js'; document.body.appendChild(s);
+</script>
+</body>
+</html>
