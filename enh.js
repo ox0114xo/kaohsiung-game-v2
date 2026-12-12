@@ -1324,6 +1324,143 @@ function buildWorld() {
       person(hg, 0, 0, 0, Math.PI, { drink: true, slippers: true });
       car(hg, 0xd8d8dc, -3.4, 0, -1.5, .12); }
   }
+  // ---------- 真物理破壞：可破壞牆/木箱/路障/招牌，碎塊重力彈跳翻滾 ----------
+  anim.chunks = []; anim.breakSites = [];
+  const chunkMats = { brick: mat(0xa8442e, .9), brick2: mat(0xbf5a38, .9), concrete: mat(0xb9bcbe, .95),
+    wood: mat(0x9a6b3f, .85), wood2: mat(0x7d552f, .85), plastic: mat(0xe86a17, .6), sign: mat(0xffd23f, .55) };
+  function addChunk(m, x, y, z, sx, sy, sz, yaw, hp) {
+    const o = new T.Mesh(boxG, m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); o.rotation.y = yaw;
+    o.castShadow = true; o.receiveShadow = true; root.add(o);
+    const c = { o, hx: x, hy: y, hz: z, yaw, hp, maxHp: hp, state: 0, vx: 0, vy: 0, vz: 0,
+      ax: 0, az: 0, r: Math.max(sx, sz) * .55, sy, rest: 0 };
+    anim.chunks.push(c); return c; }
+  function breakableSite(px, pz, yaw, kind) {
+    const py = gH(px, pz), fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const at2 = (lx, ly, lz) => [px + rx * lx + fx * lz, py + ly, pz + rz * lx + fz * lz];
+    if (kind === 'wall') { // 磚牆 5x4 塊，逐塊可打碎
+      for (let r2 = 0; r2 < 4; r2++) for (let c2 = 0; c2 < 5; c2++) {
+        const [x, y, z] = at2((c2 - 2) * 1.22 + (r2 % 2) * .3, .42 + r2 * .84, 0);
+        addChunk(rnd() < .5 ? chunkMats.brick : chunkMats.brick2, x, y, z, 1.18, .8, .42, yaw, 55); } }
+    else if (kind === 'crates') { // 木箱堆
+      const pos = [[-1.1, .55, 0], [0, .55, .2], [1.1, .55, 0], [-.55, 1.65, .1], [.55, 1.65, 0], [0, 2.75, .05]];
+      for (const [lx, ly, lz] of pos) { const [x, y, z] = at2(lx, ly, lz);
+        addChunk(rnd() < .5 ? chunkMats.wood : chunkMats.wood2, x, y, z, 1.08, 1.08, 1.08, yaw + (rnd() - .5) * .15, 38); } }
+    else if (kind === 'barrier') { // 混凝土路障+三角錐塊
+      for (let i = -1; i <= 1; i++) { const [x, y, z] = at2(i * 2.1, .5, 0);
+        addChunk(chunkMats.concrete, x, y, z, 2.0, 1.0, .6, yaw, 90);
+        const [x2, y2, z2] = at2(i * 2.1, 1.25, 0);
+        addChunk(chunkMats.plastic, x2, y2, z2, .55, .5, .55, yaw, 22); } }
+    else { // 招牌板+支柱
+      for (const sx of [-1.6, 1.6]) { const [x, y, z] = at2(sx, 1.1, 0);
+        addChunk(chunkMats.concrete, x, y, z, .34, 2.2, .34, yaw, 70); }
+      for (let i = 0; i < 4; i++) { const [x, y, z] = at2((i - 1.5) * 1.15, 2.75, 0);
+        addChunk(i % 2 ? chunkMats.sign : chunkMats.plastic, x, y, z, 1.1, 1.15, .22, yaw, 42); } }
+    anim.breakSites.push({ x: px, z: pz, t: 0 }); }
+  { const kinds = ['wall', 'crates', 'barrier', 'sign'];
+    const anchors = [P.pier2, P.liuhe, P.station, P.formosa, P.tower85, P.ruifeng, P.arena, P.love];
+    anchors.forEach((a, i) => breakableSite(a.x + 26 + (i % 3) * 7, a.z + 18 - (i % 2) * 9, i * .8, kinds[i % 4]));
+    for (let i = 0; i < 18; i++) { const e = pick(edges);
+      const pt = edgePoint(e, 18 + rnd() * Math.max(20, e.L - 36), (rnd() < .5 ? -1 : 1) * 9.5);
+      breakableSite(pt.x, pt.z, Math.atan2(pt.tx, pt.tz), kinds[i % 4]); } }
+  function launchChunk(c, dx, dz, power) {
+    if (c.state === 2) return; c.state = 1; c.rest = 0;
+    const d = Math.hypot(dx, dz) || 1;
+    c.vx = dx / d * power * (.55 + rnd() * .7); c.vz = dz / d * power * (.55 + rnd() * .7);
+    c.vy = power * (.42 + rnd() * .5); c.ax = (rnd() - .5) * 9; c.az = (rnd() - .5) * 9; }
+  function breakAt(x, z, radius, power, dx, dz) { let n = 0;
+    for (const c of anim.chunks) { if (c.state !== 0) continue;
+      const d = Math.hypot(c.o.position.x - x, c.o.position.z - z);
+      if (d < radius + c.r) { c.hp -= power * 9 * Math.max(.25, 1 - d / (radius + 2));
+        if (c.hp <= 0) { launchChunk(c, (dx || c.o.position.x - x) + (rnd() - .5) * 2,
+          (dz || c.o.position.z - z) + (rnd() - .5) * 2, 5 + power * .55); n++; }
+        else { c.o.position.x += (dx || 0) * .02; c.o.rotation.z += (rnd() - .5) * .05; } } } // 受損傾斜
+    if (n) { sfx.noise(.35, .3, 600); }
+    return n; }
+  window.__KHBreakAt = breakAt;
+  window.__KHFlameNear = (x, z, dx, dz, R) => { // 噴火槍燒碎可破壞物
+    for (const c of anim.chunks) { if (c.state !== 0) continue;
+      const ox = c.o.position.x - x, oz = c.o.position.z - z, d = Math.hypot(ox, oz);
+      if (d < R && (ox * dx + oz * dz) / (d || 1) > .7) { c.hp -= 30;
+        if (c.hp <= 0) launchChunk(c, dx, dz, 4.5); } } };
+  anim.tickChunks = dt => { for (const c of anim.chunks) { if (c.state !== 1) continue;
+      const o = c.o; c.vy -= 19 * dt;
+      o.position.x += c.vx * dt; o.position.y += c.vy * dt; o.position.z += c.vz * dt;
+      o.rotation.x += c.ax * dt; o.rotation.z += c.az * dt;
+      const gy = gH(o.position.x, o.position.z) + c.sy * .32;
+      if (o.position.y < gy) { o.position.y = gy;
+        if (Math.abs(c.vy) > 2.2) { c.vy = -c.vy * .36; c.vx *= .62; c.vz *= .62; c.ax *= .6; c.az *= .6; }
+        else { c.vy = 0; c.vx *= Math.max(0, 1 - 6 * dt); c.vz *= Math.max(0, 1 - 6 * dt);
+          c.ax *= Math.max(0, 1 - 5 * dt); c.az *= Math.max(0, 1 - 5 * dt);
+          if ((c.rest += dt) > .6 && Math.hypot(c.vx, c.vz) < .4) c.state = 2; } } }
+    // 破壞後 75 秒自動復原（保持世界可玩）
+    for (const site of anim.breakSites) { /* site timer handled below via chunk rest */ }
+    anim.chunkResetT = (anim.chunkResetT || 0) + dt;
+    if (anim.chunkResetT > 75) { anim.chunkResetT = 0;
+      for (const c of anim.chunks) if (c.state === 2) { c.state = 0; c.hp = c.maxHp;
+        c.o.position.set(c.hx, c.hy, c.hz); c.o.rotation.set(0, c.yaw, 0); c.vx = c.vy = c.vz = 0; } } };
+  // ---------- 水面真反射：平面反射 render target（港灣+愛河） ----------
+  anim.reflWater = null;
+  try { const renderer = KH.renderer && KH.renderer(), cam0 = KH.camera && KH.camera();
+    if (renderer && cam0) {
+      const rtSize = Math.min(innerWidth, innerHeight) < 500 ? 320 : 512;
+      const rt = new T.WebGLRenderTarget(rtSize, rtSize);
+      const vCam = new T.PerspectiveCamera();
+      const texMat = new T.Matrix4();
+      const uni = { tRefl: { value: rt.texture }, uTexMat: { value: texMat },
+        uTime: { value: 0 }, uCam: { value: new T.Vector3() }, uNight: { value: 0 } };
+      const reflMat = new T.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false,
+        vertexShader: `uniform mat4 uTexMat; varying vec4 vUv4; varying vec3 vW;
+          void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz;
+            vUv4 = uTexMat * w; gl_Position = projectionMatrix * viewMatrix * w; }`,
+        fragmentShader: `uniform sampler2D tRefl; uniform float uTime, uNight; uniform vec3 uCam;
+          varying vec4 vUv4; varying vec3 vW;
+          void main(){ vec4 uv4 = vUv4;
+            uv4.xy += (sin(vW.x*0.55+uTime*1.7)+sin(vW.z*0.8-uTime*2.3))*0.012*uv4.w; // 波紋扭曲
+            vec3 refl = texture2DProj(tRefl, uv4).rgb;
+            vec3 V = normalize(uCam - vW);
+            float fres = 0.25 + 0.75*pow(1.0-max(V.y,0.0), 2.0);
+            float a = clamp(fres, 0.0, 1.0) * (0.42 + uNight*0.4);
+            gl_FragColor = vec4(refl, a);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment> }` });
+      const wy = (KH.waterY ? KH.waterY() : -0.6) + 0.06;
+      const mkPlane = (lon, lat, w, h, yaw) => { const [x, z] = LL(lon, lat);
+        const m = new T.Mesh(new T.PlaneGeometry(w, h).rotateX(-Math.PI / 2), reflMat);
+        m.position.set(x, wy, z); m.rotation.y = yaw; m.renderOrder = 4; m.frustumCulled = false;
+        root.add(m); return m; };
+      const planes = [mkPlane(120.266, 22.614, 760, 780, 0),      // 高雄港（旗津對岸天際線倒影）
+                      mkPlane(120.2915, 22.624, 62, 640, .12)];   // 愛河
+      anim.reflWater = { rt, vCam, texMat, uni, planes, wy, frame: 0,
+        render: () => { const cam = KH.camera(); if (!cam) return;
+          const p = KH.player(); if (!p) return;
+          const near = planes.some(pl => Math.hypot(pl.position.x - p.x, pl.position.z - p.z) < 620);
+          if (!near) { planes.forEach(pl => { pl.visible = false; }); return; }
+          planes.forEach(pl => { pl.visible = true; });
+          if ((anim.reflWater.frame++ % 3) !== 0) return;        // 每 3 幀更新，顧效能
+          const rw = anim.reflWater;
+          rw.vCam.fov = cam.fov; rw.vCam.aspect = cam.aspect;
+          rw.vCam.near = cam.near; rw.vCam.far = cam.far; rw.vCam.updateProjectionMatrix();
+          const cp = new T.Vector3(); cam.getWorldPosition(cp);
+          rw.vCam.position.set(cp.x, 2 * rw.wy - cp.y, cp.z);    // 鏡像相機
+          const look = new T.Vector3(); cam.getWorldDirection(look);
+          const tgt = cp.clone().add(look); tgt.y = 2 * rw.wy - tgt.y;
+          rw.vCam.up.set(0, -1, 0); rw.vCam.lookAt(tgt);
+          rw.vCam.updateMatrixWorld();
+          rw.texMat.set(0.5,0,0,0.5, 0,0.5,0,0.5, 0,0,0.5,0.5, 0,0,0,1)
+            .multiply(rw.vCam.projectionMatrix).multiply(rw.vCam.matrixWorldInverse);
+          rw.uni.uCam.value.copy(cp); rw.uni.uNight.value = KH.night ? KH.night() : 0;
+          rw.uni.uTime.value = performance.now() / 1000;
+          planes.forEach(pl => { pl.visible = false; });
+          const prevRT = renderer.getRenderTarget();
+          const prevClip = renderer.clippingPlanes;
+          renderer.localClippingEnabled = true;
+          renderer.clippingPlanes = [new T.Plane(new T.Vector3(0, 1, 0), -(rw.wy - 0.1))]; // 只反射水面上方
+          renderer.setRenderTarget(rw.rt);
+          renderer.render(scene, rw.vCam);
+          renderer.setRenderTarget(prevRT);
+          renderer.clippingPlanes = prevClip;
+          planes.forEach(pl => { pl.visible = true; }); } };
+    } } catch (e) { console.warn('water reflection', e); }
   // ---------- 先進武器拾取：雷射槍/電漿砲散布地圖，發光浮空旋轉 ----------
   anim.pickups = [];
   const WPICK = { laser: ['雷射槍', 0x2ef2ff], plasma: ['電漿砲', 0xff3df0],
@@ -1419,6 +1556,10 @@ function buildWorld() {
     const beam = C(root, new T.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .28,
       blending: T.AdditiveBlending, depthWrite: false }), 1.6, 26, c0.at.x + c0.dx, gH(c0.at.x + c0.dx, c0.at.z + c0.dz) + 13, c0.at.z + c0.dz);
     anim.story.beam = beam; anim.story.signAt = [c0.at.x + c0.dx, c0.at.z + c0.dz]; }
+  // 劇情 NPC 用真人素材（Rocketbox 蒙皮，揮手待機）
+  if (KH.humanAt && anim.story) { const ids = ['f02g', 'm03', 'f03', 'm08', 'f05'];
+    anim.story.chapters.forEach((c, i) => { try {
+      KH.humanAt(c.at.x + c.dx + 2.2, c.at.z + c.dz, ids[i % ids.length]); } catch (e) {} }); }
   // ---------- 陸軍偵察：偵察兵巡邏 / 悍馬偵察車 / 無人機 ----------
   anim.soldiers = []; anim.drones = [];
   function soldier(px, pz, yaw, range) { const g = person(root, px, gH(px, pz), pz, yaw,
@@ -1542,6 +1683,12 @@ function buildWorld() {
     toast('💥 ' + cfg.label + '爆炸了！');
     if (KH.explodeAt) KH.explodeAt(gp.x, gp.z, 10, 150); }                  // 連鎖爆炸波及鄰車
   window.__KHShootNear = (x, z, dx, dz, R, dmg) => { let best = null, bt = R;
+    let bestChunk = null, ct = R; // 可破壞物射線判定（整塊都打得到）
+    for (const c of anim.chunks) { if (c.state !== 0) continue;
+      const ox = c.o.position.x - x, oz = c.o.position.z - z;
+      const t = ox * dx + oz * dz; if (t < 0 || t > ct) continue;
+      const perp = Math.abs(ox * dz - oz * dx);
+      if (perp < c.r + .35) { ct = t; bestChunk = c; } }
     for (const a of stealAgents()) { const cfg = STEAL[a.kind]; if (!cfg || a.stolen || a.exploded) continue;
       const gp = a.g.position, yaw = a.g.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -fz, rz = fx;
       const ox = x - gp.x, oz = z - gp.z;
@@ -1552,10 +1699,16 @@ function buildWorld() {
         let ta = (-half - lo) / ld, tb = (half - lo) / ld; if (ta > tb) [ta, tb] = [tb, ta];
         t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) { ok = false; break; } }
       if (ok && t0 < bt) { bt = t0; best = a; } }
+    if (bestChunk && ct <= bt) { bestChunk.hp -= dmg;
+      if (bestChunk.hp <= 0) launchChunk(bestChunk, dx, dz, 6.5);
+      else bestChunk.o.rotation.z += (rnd() - .5) * .08;
+      sfx.noise(.14, .22, 700);
+      const cp = bestChunk.o.position; return [cp.x, cp.y, cp.z]; }
     if (!best) return null;
     damageAgent(best, dmg); sfx.noise(.12, .18, 2400);
     const gp = best.g.position; return [gp.x, gp.y + .9, gp.z]; };
   window.__KHExplodeNear = (x, z, radius, dmg) => {
+    breakAt(x, z, radius, Math.min(16, dmg / 11), 0, 0); // 爆炸碎裂牆壁木箱路障
     for (const a of stealAgents()) { const cfg = STEAL[a.kind]; if (!cfg || a.stolen || a.exploded) continue;
       const gp = a.g.position, d = Math.hypot(gp.x - x, gp.z - z);
       if (d > radius + cfg.L / 2) continue;
@@ -1628,6 +1781,13 @@ function updateWorld(dt, now) { if (!world) return; const { anim, KH, dummy, spa
     a.g.position.set(pt.x, KH.groundH(pt.x, pt.z) + Math.abs(Math.sin(now / 90 + a.ph)) * .015, pt.z);
     a.g.rotation.y = Math.atan2(pt.tx * a.dir, pt.tz * a.dir) + (a.behavior === 'doublewhite' ? Math.sin(now / 380 + a.ph) * .06 : 0);
     a.g.rotation.z = a.behavior === 'doublewhite' ? Math.sin(now / 380 + a.ph) * .05 : 0; };
+  if (anim.tickChunks) anim.tickChunks(dt);                       // 碎塊物理
+  if (anim.reflWater) { try { anim.reflWater.render(); } catch (e) {} } // 水面反射
+  if (v > 28 && anim.chunks) { // 開車撞碎牆/木箱/路障
+    for (const c of anim.chunks) { if (c.state !== 0) continue;
+      if (Math.hypot(c.o.position.x - p.x, c.o.position.z - p.z) < 2.6) {
+        window.__KHBreakAt(p.x, p.z, 3.2, v / 6, Math.sin(p.yaw || 0), Math.cos(p.yaw || 0));
+        KH.shake(Math.min(1, v / 70)); break; } } }
   anim.scooters.forEach(moveAgent); anim.trucks.forEach(moveAgent); anim.specials.forEach(moveAgent);
   if (world.tickAgents) world.tickAgents(dt);
   { const near = KH.onFoot && KH.onFoot() ? world.nearestSteal(p, 4.2) : null;   // 靠近提示：可以搶

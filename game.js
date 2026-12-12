@@ -2250,7 +2250,7 @@ function mkAI(v, kind) { v.ai = { wp: null, i: 0, cruise: kind === 'police' ? 13
 // 05 行人與玩家：真人模型（Microsoft Rocketbox 頭像庫，MIT 授權）＋ 動作捕捉動畫
 //    模型與動畫事先轉成精簡二進位（以 base64 存成 h/*.txt），貼圖合併成一張圖集（h/*_c.webp / *_n.webp）
 // ============================================================
-const HUM = { list: [], max: 72, blob: null, byId: {}, types: [], peds: [], NB: 0, M: null, F: null, scene: null };
+const HUM = { list: [], max: 84, blob: null, byId: {}, types: [], peds: [], NB: 0, M: null, F: null, scene: null };
 const HUMAN_IDS = ['m01', 'm03', 'm08', 'm09', 'm10', 'm16', 'bm02', 'f01', 'f03', 'f05', 'f12', 'fp02', 'bf03'];
 // 特殊角色：阿嬤（f02 模型 + 白髮花襯衫貼圖），不進一般路人名單
 const EXTRA_TYPES = [['f02g', 'f02', 'f02g', 'f02']];
@@ -3647,7 +3647,8 @@ function updateCamera(cam, dt) {
 // ============================================================
 let RENDERER, SCENE, CAMERA, COMPOSER = null, BLOOM = null, PR = 1, last = 0;
 // 增強層鉤子：暴露場景與玩家位置，讓 enh.js 把內容做進 3D 世界（非螢幕覆蓋）
-window.__KH = { scene: () => SCENE, LL, groundH, player: () => G.pcar || G.player, night: () => G.night, shake: v => { G.shake = Math.max(G.shake || 0, v); }, roadNear, ePt, edges: () => EDGES,
+window.__KH = { scene: () => SCENE, renderer: () => RENDERER, camera: () => CAMERA, waterY: () => WATER_Y,
+  humanAt: (x, z, id) => { const h = spawnHuman(x, z, id); if (h) { h.keep = true; h.ai = null; h.wave = true; h.idleKey = 'wave'; } return !!h; }, LL, groundH, player: () => G.pcar || G.player, night: () => G.night, shake: v => { G.shake = Math.max(G.shake || 0, v); }, roadNear, ePt, edges: () => EDGES,
   onFoot: () => G.state === 'play' && !G.pcar && !!G.player, light: axis => lightState(axis),
   explodeAt: (x, z, radius, dmg) => explodeArea(x, groundH(x, z), z, radius || 9, dmg || 140, null),
   spawnWreck: (tn, x, z, yaw) => { const v = spawnCar(tn, x, z, yaw); if (!v) return false;
@@ -5468,7 +5469,7 @@ async function chatSend(h, text) {
 // ============================================================
 const CRW = { ready: false, types: [], agents: [], near: [], far: null, acc: 0, mats: [] };
 const CROWD_TYPES = ['m01', 'f01', 'm08', 'f03', 'bm02', 'f12'];
-const CROWD_NEAR = 44, CROWD_CAP = 56;
+const CROWD_NEAR = 58, CROWD_CAP = 68; // 真人素材擴增：更遠就切 Rocketbox 蒙皮真人
 function bakeCrowd(scene) {
   const tmp = spawnHuman(0, 0, CROWD_TYPES[0]); if (!tmp) return;
   const v = new T.Vector3();
