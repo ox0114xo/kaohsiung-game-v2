@@ -873,6 +873,85 @@ function buildWorld() {
     for (let i = 0; i < 14; i++) { const e = pick(edges);                                        // 路邊隨機散布
       const pt = edgePoint(e, 15 + rnd() * Math.max(20, e.L - 30), (rnd() < .5 ? -1 : 1) * 6.8);
       weaponPickup(kinds[Math.floor(rnd() * kinds.length)], pt.x, pt.z); } }
+  // ---------- 陸軍偵察：偵察兵巡邏 / 悍馬偵察車 / 無人機 ----------
+  anim.soldiers = []; anim.drones = [];
+  function soldier(px, pz, yaw, range) { const g = person(root, px, gH(px, pz), pz, yaw,
+      { shirt: 0x4c5a33, pants: 0x3d4a2c, hat: 0x3d4a2c, backpack: true });
+    const rifle = new T.Group(); rifle.position.set(.3, 1.18, .22); rifle.rotation.x = .5; g.add(rifle);
+    B(rifle, M.dark, .07, .12, .95, 0, 0, 0); B(rifle, M.dark, .05, .3, .12, 0, -.18, .05);
+    B(rifle, mat(0x3d4a2c, .7), .08, .14, .3, 0, -.02, -.55);
+    g.userData.walk = true;
+    anim.soldiers.push({ g, x0: px, z0: pz, yaw, range, ph: rnd() * 9 }); return g; }
+  soldier(P.station.x + 18, P.station.z + 10, 0, 26); soldier(P.station.x - 14, P.station.z - 8, Math.PI, 22);
+  soldier(P.pier2.x + 24, P.pier2.z + 4, Math.PI / 2, 30); soldier(P.arena.x + 30, P.arena.z + 26, 0, 24);
+  soldier(P.tower85.x + 16, P.tower85.z + 12, Math.PI / 2, 26); soldier(P.stadium.x + 20, P.stadium.z + 16, 0, 30);
+  function humvee(parent) { const g = new T.Group(); parent.add(g);
+    const camo = mat(0x4c5a33, .65), camo2 = mat(0x3d4a2c, .65);
+    B(g, camo, 2.2, .75, 4.7, 0, .85, 0); B(g, camo2, 2.05, .8, 2.5, 0, 1.6, -.35);
+    B(g, M.glass, 1.9, .55, .12, 0, 1.72, .92); B(g, M.glass, .12, .5, 1.6, -1.04, 1.68, -.3);
+    B(g, M.glass, .12, .5, 1.6, 1.04, 1.68, -.3);
+    B(g, camo2, 1.7, .18, 1.1, 0, 2.1, -.5);                                                    // 車頂偵察艙
+    C(g, M.dark, .07, 1.5, .8, 2.6, -1.5);                                                      // 天線
+    const dish = new T.Mesh(new T.SphereGeometry(.42, 12, 6, 0, Math.PI * 2, 0, 1.1), mat(0xd8d8dc, .4));
+    dish.position.set(-.55, 2.35, -.5); dish.rotation.x = -.7; g.add(dish); g.userData.dish = dish; // 偵察雷達碟
+    B(g, mat(0xff3344, .3, 0xff2233, 1.2), .3, .14, .08, -.7, 1.05, -2.38);
+    B(g, mat(0xfff2b0, .3, 0xffdd66, 1), .34, .18, .08, -.72, .95, 2.38);
+    B(g, mat(0xfff2b0, .3, 0xffdd66, 1), .34, .18, .08, .72, .95, 2.38);
+    for (const [wx, wz] of [[-.95, 1.55], [.95, 1.55], [-.95, -1.55], [.95, -1.55]])
+      C(g, M.black, .46, .34, wx, .46, wz, 0, Math.PI / 2);
+    return g; }
+  for (let i = 0; i < 3; i++) { const a = { kind: 'humvee', behavior: 'normal', g: humvee(root),
+      e: null, s: 0, dir: 1, lane: 3.4, speed: 9, stopT: 0, turnT: 0, ph: rnd() * 9 };
+    spawnAgent(a, P.station.x, P.station.z); anim.trucks.push(a); }
+  function drone(cx, cz, rad, hgt) { const g = new T.Group(); root.add(g);
+    B(g, mat(0x2b3038, .4), .62, .18, .62, 0, 0, 0);
+    const rotors = [];
+    for (const [rx, rz] of [[-.5, -.5], [.5, -.5], [-.5, .5], [.5, .5]]) {
+      B(g, M.dark, .5, .06, .08, rx * .6, .05, rz * .6).rotation.y = Math.atan2(rx, rz);
+      const rot = B(g, new T.MeshBasicMaterial({ color: 0xcccccc, transparent: true, opacity: .45 }),
+        .72, .02, .09, rx, .14, rz); rotors.push(rot);
+      C(g, M.dark, .05, .14, rx, .06, rz); }
+    const cam = new T.Mesh(sphHi, mat(0x11151c, .25)); cam.scale.set(.2, .2, .2);
+    cam.position.set(0, -.18, .18); g.add(cam);
+    B(g, mat(0xff3344, .3, 0xff2233, 2), .09, .09, .09, 0, .14, -.3);                          // 紅色信標
+    const cone = new T.Mesh(new T.ConeGeometry(4.2, hgt, 18, 1, true),
+      new T.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: .07, depthWrite: false,
+        blending: T.AdditiveBlending, side: T.DoubleSide }));
+    cone.position.y = -hgt / 2; g.add(cone);                                                    // 探照光錐
+    anim.drones.push({ g, rotors, cx, cz, rad, hgt, ph: rnd() * 9, spd: .14 + rnd() * .08 }); }
+  drone(P.station.x, P.station.z, 55, 34); drone(P.pier2.x, P.pier2.z, 70, 40);
+  drone(P.arena.x, P.arena.z, 60, 36);
+  // ---------- 侵擾事件：軍機繞台 / 軍艦海巡對峙 / 防空演習（遊戲化） ----------
+  anim.jets = []; anim.ships = []; anim.event = { t: 38, active: 0 };
+  function jet(col, accent) { const g = new T.Group(); root.add(g);
+    const body = new T.Mesh(new T.CylinderGeometry(.55, .95, 13, 10).rotateX(Math.PI / 2), mat(col, .3));
+    g.add(body);
+    const nose = new T.Mesh(new T.ConeGeometry(.55, 3.4, 10).rotateX(Math.PI / 2), mat(col, .3));
+    nose.position.z = 8.1; g.add(nose);
+    B(g, M.glass, .8, .55, 2.2, 0, .62, 4.6);                                                   // 座艙
+    for (const sx of [-1, 1]) { const wing = B(g, mat(col, .35), 5.6, .16, 2.6, sx * 3.1, -.1, -1.6);
+      wing.rotation.y = sx * -.42;                                                              // 三角翼
+      B(g, mat(accent, .4), .14, 1.7, 1.6, sx * 1.05, .85, -5.6);                              // 雙垂尾
+      B(g, mat(0xffa040, .3, 0xff7722, 2.2), .62, .62, .5, sx * .55, 0, -6.7); }                // 引擎尾焰
+    g.visible = false; return g; }
+  for (let i = 0; i < 3; i++) anim.jets.push({ g: jet(0x8a939e, 0xc8102e), off: i * 26, side: (i - 1) * 22 });
+  for (let i = 0; i < 2; i++) anim.jets.push({ g: jet(0x6b7c8d, 0x2456a6), off: 90 + i * 30, side: (i ? 34 : -34), roc: true }); // 國軍伴飛
+  function ship(col, accent, px, pz, yaw, label) { const g = new T.Group();
+    g.position.set(px, -.4, pz); g.rotation.y = yaw; root.add(g);
+    B(g, mat(col, .5), 11, 4.5, 78, 0, 2.2, 0);
+    const bow = new T.Mesh(new T.ConeGeometry(5.5, 20, 4).rotateX(Math.PI / 2), mat(col, .5));
+    bow.scale.y = .42; bow.position.set(0, 2.2, 48); bow.rotation.y = Math.PI / 4; g.add(bow);
+    B(g, mat(0xe8ecef, .5), 8.5, 5, 20, 0, 6.8, -2);                                            // 艦橋
+    B(g, M.glass, 8.6, 1.4, 12, 0, 8.6, 2);
+    C(g, M.dark, .35, 13, 0, 14, -4);                                                           // 桅杆
+    const radar = B(g, mat(0xd8d8dc, .4), 4.6, .35, .8, 0, 19.5, -4); g.userData.radar = radar;
+    B(g, mat(accent, .45), 6, 2.6, 9, 0, 5.6, 22);                                              // 炮塔/直升機庫
+    C(g, M.dark, .28, 9, 0, 7, 30, 0, Math.PI / 2 - .12);                                       // 主炮
+    sign(g, label, '#10222e', '#ffffff', 17, 3.4, 5.65, 3.4, -6, Math.PI / 2);
+    anim.ships.push({ g, x0: px, z0: pz, ph: rnd() * 9 }); return g; }
+  { const sea = at(120.2520, 22.6150), sea2 = at(120.2620, 22.6000);
+    ship(0x5d6a72, 0x8a2a2a, sea.x, sea.z, .5, '解放軍艦');                                     // 外海軍艦
+    ship(0xf0f2f4, 0x2456a6, sea2.x, sea2.z, .5, '海巡署'); }                                   // 海巡對峙
   world = { root, anim, spawnAgent, rebuildChunk, edgePoint, KH, T, dummy };
   return true;
 }
@@ -939,7 +1018,7 @@ function updateWorld(dt, now) { if (!world) return; const { anim, KH, dummy } = 
   // 精緻人物動畫：呼吸/左右張望/手臂微擺（陣頭成員加走路擺臂抬腿）
   if (anim.people) for (const g of anim.people) { const pt = g.userData.parts; if (!pt) continue;
     const t = now / 1000 + g.userData.ph, inProc = anim.procession && anim.procession.members.includes(g);
-    if (inProc) { const sw = Math.sin(t * 7.5);
+    if (inProc || g.userData.walk) { const sw = Math.sin(t * 7.5);
       pt.armL.rotation.x = sw * .75; pt.armR.rotation.x = -sw * .75;
       pt.legL.rotation.x = -sw * .55; pt.legR.rotation.x = sw * .55;
       pt.kneeL.rotation.x = Math.max(0, -sw) * .7; pt.kneeR.rotation.x = Math.max(0, sw) * .7;
@@ -975,6 +1054,37 @@ function updateWorld(dt, now) { if (!world) return; const { anim, KH, dummy } = 
     if (Math.hypot(pk.x - p.x, pk.z - p.z) < 2.8) {
       if (KH.giveWeapon && KH.giveWeapon(pk.kind)) { sfx.jingle(); flash = Math.max(flash, .22); }
       pk.g.visible = false; pk.respawn = 45; } }
+  // 偵察兵巡邏往返
+  if (anim.soldiers) for (const s of anim.soldiers) { const k = Math.sin(now / 5200 + s.ph);
+    const dx = Math.sin(s.yaw), dz = Math.cos(s.yaw);
+    s.g.position.set(s.x0 + dx * k * s.range, KH.groundH(s.x0 + dx * k * s.range, s.z0 + dz * k * s.range),
+      s.z0 + dz * k * s.range);
+    s.g.rotation.y = s.yaw + (Math.cos(now / 5200 + s.ph) >= 0 ? 0 : Math.PI); }
+  // 無人機盤旋偵察（跟隨玩家附近空域）
+  if (anim.drones) for (const d of anim.drones) { const a = now / 1000 * d.spd + d.ph;
+    const cx = d.cx + (p.x - d.cx) * .12, cz = d.cz + (p.z - d.cz) * .12;
+    d.g.position.set(cx + Math.cos(a) * d.rad, KH.groundH(cx, cz) + d.hgt + Math.sin(now / 900 + d.ph) * 1.6,
+      cz + Math.sin(a) * d.rad);
+    d.g.rotation.y = -a; d.g.rotation.z = .18;
+    d.rotors.forEach((r, i) => { r.rotation.y = now / 12 * (i % 2 ? -1 : 1); }); }
+  // 軍艦/海巡緩慢對峙巡航，雷達旋轉
+  if (anim.ships) for (const s of anim.ships) { const k = Math.sin(now / 26000 + s.ph);
+    s.g.position.x = s.x0 + k * 130; s.g.position.z = s.z0 + k * 60;
+    s.g.position.y = -.4 + Math.sin(now / 1400 + s.ph) * .35;
+    s.g.rotation.z = Math.sin(now / 1800 + s.ph) * .012;
+    if (s.g.userData.radar) s.g.userData.radar.rotation.y = now / 700; }
+  // 侵擾事件循環：防空演習警報+軍機繞台飛越，國軍伴飛應對
+  if (anim.event) { const ev = anim.event;
+    if (ev.active > 0) { ev.active -= dt; const prog = 1 - ev.active / 26;
+      for (const j of anim.jets) { j.g.visible = true;
+        const fx = p.x - 900 + prog * 1900 + j.off * 4, fz = p.z - 260 + j.side * 3 + prog * 320;
+        j.g.position.set(fx, 118 + (j.roc ? 14 : 0) + Math.sin(now / 600 + j.off) * 2.5, fz);
+        j.g.rotation.y = Math.atan2(1900, 320); j.g.rotation.z = -.12; }
+      if (ev.active <= 0) { anim.jets.forEach(j => { j.g.visible = false; }); ev.t = 75 + Math.random() * 55; } }
+    else if ((ev.t -= dt) <= 0) { ev.active = 26;
+      toast('🚨 防空演習：軍機繞台，國軍偵察應對中');
+      sfx.tone(660, 1.4, 'sine', .07, 990); setTimeout(() => sfx.tone(990, 1.4, 'sine', .07, 660), 1500);
+      setTimeout(() => sfx.tone(660, 1.4, 'sine', .07, 990), 3000); } }
   // 玩家周邊區塊重建（停車/待轉區/人肉擋車）
   const key = Math.round(p.x / 70) + ':' + Math.round(p.z / 70);
   if (key !== anim.chunkKey) { anim.chunkKey = key; world.rebuildChunk(p.x, p.z); }
