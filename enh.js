@@ -137,7 +137,8 @@ const modeNames = ['📦 三連送貨', '🏁 限時巡航', '🥚 平穩載運'
 function nextMode() { mode = (mode + 1) % 4; dist = 0; stable = 0; chase = 0; leg = 0; legDist = 0; timer = [240, 90, 60, 75][mode]; toast(modeNames[mode]); }
 function reward(n) { score += n; localStorage.setItem('kh_enh_score', score); sfx.jingle(); toast('🎉 任務完成 +' + n);
   burst(W / 2, H * .4, 70, ['#ffd23f', '#2ef2ff', '#ff4f7b', '#b9ffd2'], 460, 1.3, 4, 420); nextMode(); }
-function missionTick(dt, v) {
+let storyOn = localStorage.getItem('kh_story_off') !== '1';
+function missionTick(dt, v) { if (storyOn && window.__KHStoryActive) return; // 劇情任務優先顯示
   timer -= dt; const left = Math.max(0, Math.ceil(timer));
   if (mode === 0) { legDist += v * dt / 3.6; const L = legs[leg];
     mission.textContent = `📦 三連送貨 ${leg + 1}/3・${L[0]}・已行 ${Math.floor(legDist)}m・剩 ${left}s・獎勵分 ${score}`;
@@ -1328,7 +1329,9 @@ function buildWorld() {
   const WPICK = { laser: ['雷射槍', 0x2ef2ff], plasma: ['電漿砲', 0xff3df0],
     t65: ['T65步槍', 0xffd23f], t65k2: ['T65K2步槍', 0xffb020], t86: ['T86步槍', 0x7ac74f],
     t91: ['T91步槍', 0x3a86ff], xt97: ['XT97步槍', 0x2ec4b6], t75p: ['T75手槍', 0xff8fab],
-    t75mg: ['T75班用機槍', 0xff5a5a], grenade: ['手榴彈', 0xa8e063] };
+    t75mg: ['T75班用機槍', 0xff5a5a], grenade: ['手榴彈', 0xa8e063],
+    rocketcannon: ['火箭炮', 0xff7b1e], flamethrower: ['噴火槍', 0xff4f2e], pan: ['平底鍋', 0xffd23f],
+    slipper: ['藍白拖', 0x3a86ff], boba: ['珍奶炮', 0xff8fab], cone: ['三角錐', 0xe86a17], umbrella: ['愛心傘', 0xff5fa8] };
   function weaponPickup(kind, px, pz) { const [label, col] = WPICK[kind] || WPICK.laser;
     const g = new T.Group(); g.position.set(px, gH(px, pz), pz); root.add(g);
     const gun = new T.Group(); gun.position.y = 1.15; g.add(gun);
@@ -1340,6 +1343,31 @@ function buildWorld() {
     else if (kind === 't75p') { B(gun, mat(0x2a3242, .35), .15, .2, .62, 0, .08, .1);
       B(gun, M.dark, .13, .44, .18, 0, -.22, -.16).rotation.x = .2;
       B(gun, mat(col, .25, col, 1.4), .07, .08, .2, 0, .1, .48); }
+    else if (kind === 'rocketcannon') { for (const oy of [-.16, .1]) for (const ox of [-.15, .15])
+        C(gun, mat(0x4c5a33, .5), .11, 1.7, ox, oy, 0, 0, Math.PI / 2);
+      B(gun, M.dark, .5, .16, .5, 0, -.34, 0); B(gun, mat(col, .25, col, 1.4), .12, .2, .4, 0, .34, .1); }
+    else if (kind === 'flamethrower') { C(gun, mat(0xc8102e, .4), .2, .85, -.24, .05, -.25, 0, Math.PI / 2);
+      C(gun, mat(0xe86a17, .4), .2, .85, .24, .05, -.25, 0, Math.PI / 2);
+      B(gun, M.dark, .14, .18, 1.15, 0, -.05, .25);
+      const noz = new T.Mesh(coneG, mat(col, .3, col, 1.2)); noz.scale.set(.34, .55, .34);
+      noz.rotation.x = Math.PI / 2; noz.position.set(0, -.05, .95); gun.add(noz); }
+    else if (kind === 'pan') { C(gun, mat(0x2b2f36, .35), .42, .09, 0, .18, 0);
+      C(gun, mat(0x4a5058, .3), .36, .05, 0, .25, 0);
+      B(gun, M.dark, .11, .06, .75, 0, .14, -.68); }
+    else if (kind === 'slipper') { B(gun, mat(0xf2f2ee, .7), .34, .07, .92, 0, 0, 0);
+      B(gun, mat(0x2f5fd0, .7), .36, .05, .94, 0, -.06, 0);
+      B(gun, mat(0x2f5fd0, .7), .3, .12, .16, 0, .09, .18); }
+    else if (kind === 'boba') { C(gun, mat(0xf5ead2, .5), .3, .85, 0, .05, 0);
+      C(gun, mat(0xe8b48c, .5), .27, .55, 0, -.02, 0);
+      for (let i = 0; i < 7; i++) { const b = new T.Mesh(sphHi, M.black);
+        b.scale.set(.13, .13, .13); b.position.set((rnd() - .5) * .34, -.3, (rnd() - .5) * .34); gun.add(b); }
+      C(gun, mat(0xff5fa8, .4), .045, .8, .12, .72, 0, .25); }
+    else if (kind === 'cone') { const cn = new T.Mesh(coneG, mat(0xe86a17, .6));
+      cn.scale.set(.72, 1.05, .72); cn.position.y = .12; gun.add(cn);
+      C(gun, M.white, .24, .24, 0, .1, 0); B(gun, mat(0xc8551a, .65), .78, .08, .78, 0, -.42, 0); }
+    else if (kind === 'umbrella') { const um = new T.Mesh(coneG, mat(0xff5fa8, .55));
+      um.scale.set(1.15, .42, 1.15); um.position.y = .42; gun.add(um);
+      C(gun, M.grey, .035, 1.25, 0, -.18, 0); }
     else { const bull = kind === 't86' || kind === 'xt97', mg = kind === 't75mg';
       B(gun, mat(0x2a3242, .35), .16, .24, mg ? 1.5 : 1.15, 0, 0, bull ? -.1 : 0);               // 槍身
       B(gun, mat(0x3a4038, .6), .14, .2, .5, 0, -.02, bull ? -.62 : -.78);                        // 槍托
@@ -1366,11 +1394,31 @@ function buildWorld() {
   { const spots = [[P.station, 14, 6], [P.formosa, 8, 8], [P.liuhe, -10, 12], [P.pier2, 18, -4],
       [P.arena, 20, 18], [P.ruifeng, 6, -12], [P.tower85, 12, 10], [P.love, -8, 6],
       [P.stadium, 16, 14], [P.tsmc, 10, 10], [P.asia, 12, -8], [P.dragon, 8, 8]];
-    const kinds = ['laser', 't65k2', 't91', 'grenade', 't75mg', 't65', 'plasma', 't86', 'xt97', 't75p', 't91', 'grenade'];
+    const kinds = ['rocketcannon', 'flamethrower', 'pan', 'slipper', 'boba', 'cone', 'umbrella', 'laser', 't65k2', 't91', 'grenade', 't75mg'];
     spots.forEach(([p, dx, dz], i) => weaponPickup(kinds[i % kinds.length], p.x + dx, p.z + dz));
-    for (let i = 0; i < 14; i++) { const e = pick(edges);                                        // 路邊隨機散布
+    for (let i = 0; i < 20; i++) { const e = pick(edges);                                        // 路邊隨機散布
       const pt = edgePoint(e, 15 + rnd() * Math.max(20, e.L - 30), (rnd() < .5 ? -1 : 1) * 6.8);
       weaponPickup(kinds[Math.floor(rnd() * kinds.length)], pt.x, pt.z); } }
+  // ---------- 劇情任務線：《港都發大財》五章（進度存 localStorage） ----------
+  anim.story = { ch: Math.min(4, +(localStorage.getItem('kh_story_ch') || 0)), t: 0, said: false,
+    chapters: [
+      { title: '第一章・駁二的包裹', npc: '阿嬤', at: P.pier2, dx: 18, dz: 2, reward: 500,
+        go: '去駁二找阿嬤拿包裹', line: '阿嬤：少年仔，這包鹽酥雞幫我送去六合，九層塔不要掉！' },
+      { title: '第二章・六合夜市', npc: '攤販大哥', at: P.liuhe, dx: 6, dz: 10, reward: 700,
+        go: '把鹽酥雞送到六合夜市', line: '大哥：讚啦！再幫我把珍奶送去美麗島站，半糖去冰！' },
+      { title: '第三章・美麗島之光', npc: '站務員', at: P.formosa, dx: 10, dz: 6, reward: 900,
+        go: '珍奶送到美麗島站', line: '站務員：光之穹頂下等你很久了！演唱會散場缺接駁，先去瑞豐拿鑰匙。' },
+      { title: '第四章・瑞豐夜市', npc: '夜市女王', at: P.ruifeng, dx: 4, dz: -8, reward: 1200,
+        go: '去瑞豐夜市拿接駁車鑰匙', line: '夜市女王：鑰匙給你，世運散場人山人海，靠你了，港都車神！' },
+      { title: '第五章・世運演唱會散場', npc: '歌迷', at: P.stadium, dx: 22, dz: 12, reward: 2000,
+        go: '趕到世運主場館接散場歌迷', line: '歌迷：你就是傳說中的港都車神！高雄發大財！（劇情完成，可重玩）' },
+    ] };
+  window.__KHStoryActive = true;
+  { const c0 = anim.story.chapters[anim.story.ch];
+    sign(root, '劇情・' + c0.npc, '#7a0a18', '#ffd23f', 5.2, 1.15, c0.at.x + c0.dx, gH(c0.at.x + c0.dx, c0.at.z + c0.dz) + 3.1, c0.at.z + c0.dz, 0);
+    const beam = C(root, new T.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .28,
+      blending: T.AdditiveBlending, depthWrite: false }), 1.6, 26, c0.at.x + c0.dx, gH(c0.at.x + c0.dx, c0.at.z + c0.dz) + 13, c0.at.z + c0.dz);
+    anim.story.beam = beam; anim.story.signAt = [c0.at.x + c0.dx, c0.at.z + c0.dz]; }
   // ---------- 陸軍偵察：偵察兵巡邏 / 悍馬偵察車 / 無人機 ----------
   anim.soldiers = []; anim.drones = [];
   function soldier(px, pz, yaw, range) { const g = person(root, px, gH(px, pz), pz, yaw,
@@ -1535,6 +1583,19 @@ function buildWorld() {
 function updateWorld(dt, now) { if (!world) return; const { anim, KH, dummy, spawnAgent } = world;
   const p = KH.player(); if (!p) return;
   const v = spd();
+  // 劇情任務推進：金色光柱指引，到點觸發對話＋獎勵，進度保存
+  if (anim.story && storyOn) { const st = anim.story, c = st.chapters[st.ch];
+    const tx = c.at.x + c.dx, tz = c.at.z + c.dz, d = Math.hypot(tx - p.x, tz - p.z);
+    if (st.beam) { st.beam.position.set(tx, KH.groundH(tx, tz) + 13, tz);
+      st.beam.material.opacity = .2 + Math.abs(Math.sin(now / 500)) * .22; }
+    mission.textContent = `🎬 ${c.title}・${c.go}・距離 ${Math.round(d)}m・獎勵分 ${score}`;
+    if (!st.said && d < 260) { st.said = true; toast('🎬 ' + c.title + '：' + c.go); }
+    if (d < 9 && now - st.t > 2500) { st.t = now; toast(c.line); sfx.jingle();
+      score += c.reward; localStorage.setItem('kh_enh_score', score);
+      burst(W / 2, H * .38, 80, ['#ffd23f', '#ff5fa8', '#2ef2ff'], 480, 1.3, 4, 420);
+      st.ch = (st.ch + 1) % st.chapters.length; st.said = false;
+      localStorage.setItem('kh_story_ch', st.ch);
+      setTimeout(() => toast('🎉 章節完成 +' + c.reward + '，下一章：' + st.chapters[st.ch].title), 2400); } }
   const moveAgent = a => { if (!a.e) return;
     if (a.stolen) { a.respawnT -= dt; if (a.respawnT <= 0) { a.stolen = false; a.exploded = false;
       a.hp = null; a.fire = false; a.smoked = false; a.fuse = 0; if (a.fireG) a.fireG.visible = false;
