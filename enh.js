@@ -825,6 +825,32 @@ function buildWorld() {
       person(hg, 0, 0, 0, Math.PI, { drink: true, slippers: true });
       car(hg, 0xd8d8dc, -3.4, 0, -1.5, .12); }
   }
+  // ---------- 先進武器拾取：雷射槍/電漿砲散布地圖，發光浮空旋轉 ----------
+  anim.pickups = [];
+  function weaponPickup(kind, px, pz) { const col = kind === 'plasma' ? 0xff3df0 : 0x2ef2ff;
+    const g = new T.Group(); g.position.set(px, gH(px, pz), pz); root.add(g);
+    const gun = new T.Group(); gun.position.y = 1.15; g.add(gun);
+    B(gun, mat(0x2a3242, .35), .16, .24, 1.15, 0, 0, 0);                                        // 槍身
+    B(gun, mat(col, .25, col, 1.6), .09, .12, .55, 0, .03, .82);                                // 發光槍管
+    B(gun, mat(col, .25, col, 1.6), .2, .2, .3, 0, 0, .1);                                      // 能量核心
+    B(gun, M.dark, .13, .42, .2, 0, -.3, -.28).rotation.x = .25;                                 // 握把
+    B(gun, mat(col, .25, col, 1.2), .05, .2, .3, 0, .24, .05);                                  // 瞄準鰭
+    const ring = new T.Mesh(new T.TorusGeometry(1.05, .07, 8, 36),
+      new T.MeshBasicMaterial({ color: col, transparent: true, opacity: .9 }));
+    ring.rotation.x = Math.PI / 2; ring.position.y = .12; g.add(ring);                          // 地面光圈
+    const pillar = new T.Mesh(new T.CylinderGeometry(.55, .85, 7, 14, 1, true),
+      new T.MeshBasicMaterial({ color: col, transparent: true, opacity: .16, depthWrite: false,
+        blending: T.AdditiveBlending, side: T.DoubleSide }));
+    pillar.position.y = 3.5; g.add(pillar);                                                     // 光柱（遠處看得到）
+    const pk = { kind, g, gun, ring, pillar, x: px, z: pz, ph: rnd() * 9, respawn: 0 };
+    anim.pickups.push(pk); return pk; }
+  { const spots = [[P.station, 14, 6], [P.formosa, 8, 8], [P.liuhe, -10, 12], [P.pier2, 18, -4],
+      [P.arena, 20, 18], [P.ruifeng, 6, -12], [P.tower85, 12, 10], [P.love, -8, 6],
+      [P.stadium, 16, 14], [P.tsmc, 10, 10], [P.asia, 12, -8], [P.dragon, 8, 8]];
+    spots.forEach(([p, dx, dz], i) => weaponPickup(i % 3 === 2 ? 'plasma' : 'laser', p.x + dx, p.z + dz));
+    for (let i = 0; i < 10; i++) { const e = pick(edges);                                        // 路邊隨機散布
+      const pt = edgePoint(e, 15 + rnd() * Math.max(20, e.L - 30), (rnd() < .5 ? -1 : 1) * 6.8);
+      weaponPickup(i % 4 === 3 ? 'plasma' : 'laser', pt.x, pt.z); } }
   world = { root, anim, spawnAgent, rebuildChunk, edgePoint, KH, T, dummy };
   return true;
 }
@@ -911,6 +937,22 @@ function updateWorld(dt, now) { if (!world) return; const { anim, KH, dummy } = 
     led.tex.needsUpdate = true; }
   if (anim.jet) anim.jet.scale.y = 6.5 + Math.sin(now / 300) * .8;
   if (anim.refl) anim.refl.material.opacity = .34 + KH.night() * .34;
+  // 武器拾取：浮空旋轉/光圈脈動，靠近撿起，45 秒後在玩家附近路邊重生
+  if (anim.pickups) for (const pk of anim.pickups) {
+    if (pk.respawn > 0) { pk.respawn -= dt;
+      if (pk.respawn <= 0) { const e = pick(world.KH.edges().filter(ed => ed.L > 40 && !ed.closed));
+        const pt = world.edgePoint(e, 15 + Math.random() * Math.max(20, e.L - 30), (Math.random() < .5 ? -1 : 1) * 6.8);
+        if (Math.hypot(pt.x - p.x, pt.z - p.z) < 420) { pk.x = pt.x; pk.z = pt.z;
+          pk.g.position.set(pt.x, KH.groundH(pt.x, pt.z), pt.z); pk.g.visible = true; }
+        else pk.respawn = 5; }
+      continue; }
+    pk.gun.rotation.y = now / 620 + pk.ph;
+    pk.gun.position.y = 1.15 + Math.sin(now / 480 + pk.ph) * .16;
+    const pulse = 1 + Math.sin(now / 300 + pk.ph) * .14;
+    pk.ring.scale.set(pulse, pulse, 1); pk.pillar.material.opacity = .12 + Math.abs(Math.sin(now / 700 + pk.ph)) * .1;
+    if (Math.hypot(pk.x - p.x, pk.z - p.z) < 2.8) {
+      if (KH.giveWeapon && KH.giveWeapon(pk.kind)) { sfx.jingle(); flash = Math.max(flash, .22); }
+      pk.g.visible = false; pk.respawn = 45; } }
   // 玩家周邊區塊重建（停車/待轉區/人肉擋車）
   const key = Math.round(p.x / 70) + ':' + Math.round(p.z / 70);
   if (key !== anim.chunkKey) { anim.chunkKey = key; world.rebuildChunk(p.x, p.z); }
