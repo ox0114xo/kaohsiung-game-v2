@@ -562,6 +562,22 @@ function buildWorld() {
     for (let i = 0; i < 6; i++) person(g, (i % 2 ? 1 : -1) * 1.15, 0, -3.4 - Math.floor(i / 2) * 1.9, 0,
       { shirt: 0xf2f2f2, hat: 0xffd23f });
     anim.procession = { g, members, cx: P.liuhe.x, cz: P.liuhe.z + 26, t: rnd() * 10 }; }
+  // 新台17線濱海公路：路牌/護欄/海側路燈（沿濱海與沿海路段實體設置）
+  { const coast = edges.filter(e => /濱海|沿海|台17|17線|漁港|南星|洲際/.test(e.zh || ''));
+    const use = coast.length ? coast : edges.filter(e => { const q = KH.ePt(e, e.L / 2, {});
+      return q.x > LL(120.278, 22.62)[0]; }).slice(0, 40);
+    let signs = 0;
+    for (const e of use) { for (let sPos = 18; sPos < e.L - 10; sPos += 46) {
+        const pt = edgePoint(e, sPos, 7.6); const yaw = Math.atan2(pt.tx, pt.tz);
+        C(root, M.grey, .09, 3.4, pt.x, gH(pt.x, pt.z) + 1.7, pt.z);
+        if (signs++ % 2 === 0) sign(root, '台17線', '#0b4a2a', '#ffffff', 3.4, 1.5,
+          pt.x, gH(pt.x, pt.z) + 3.6, pt.z, yaw + Math.PI / 2);
+        else sign(root, '濱海公路', '#0b2a4a', '#ffffff', 4.2, 1.5,
+          pt.x, gH(pt.x, pt.z) + 3.6, pt.z, yaw + Math.PI / 2);
+        S(root, mat(0xffd98a, .3, 0xffbb44, 1.2), .24, pt.x, gH(pt.x, pt.z) + 5.1, pt.z); }
+      for (let sPos = 8; sPos < e.L - 6; sPos += 7) { const pt = edgePoint(e, sPos, 7.1);
+        const rail = B(root, mat(0xb9c2cc, .45), .14, .5, 6.8, pt.x, gH(pt.x, pt.z) + .78, pt.z);
+        rail.rotation.y = Math.atan2(pt.tx, pt.tz); } } }
   // ---------- 交通 NPC：機車海 / 卡車 / 代步車 / 電動輪椅 ----------
   function nearEdges(px, pz, rad) { return edges.filter(e => { const q = KH.ePt(e, e.L / 2, {});
     return Math.hypot(q.x - px, q.z - pz) < rad + e.L / 2; }); }
