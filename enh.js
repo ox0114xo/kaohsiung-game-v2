@@ -1468,7 +1468,10 @@ function buildWorld() {
     t91: ['T91步槍', 0x3a86ff], xt97: ['XT97步槍', 0x2ec4b6], t75p: ['T75手槍', 0xff8fab],
     t75mg: ['T75班用機槍', 0xff5a5a], grenade: ['手榴彈', 0xa8e063],
     rocketcannon: ['火箭炮', 0xff7b1e], flamethrower: ['噴火槍', 0xff4f2e], pan: ['平底鍋', 0xffd23f],
-    slipper: ['藍白拖', 0x3a86ff], boba: ['珍奶炮', 0xff8fab], cone: ['三角錐', 0xe86a17], umbrella: ['愛心傘', 0xff5fa8] };
+    slipper: ['藍白拖', 0x3a86ff], boba: ['珍奶炮', 0xff8fab], cone: ['三角錐', 0xe86a17], umbrella: ['愛心傘', 0xff5fa8],
+    broom: ['掃把', 0xd8b25a], mop: ['拖把', 0xe8e4dc], bottle: ['酒瓶', 0x2ec46a], brick: ['磚頭', 0xa8442e],
+    woodcrate: ['木箱', 0x9a6b3f], bat: ['棒球棍', 0xc9a06a], knife: ['西瓜刀', 0xb9c0c7],
+    signboard: ['檳榔攤招牌', 0x1d9a5a], dart: ['夜市飛鏢', 0xffd23f] };
   function weaponPickup(kind, px, pz) { const [label, col] = WPICK[kind] || WPICK.laser;
     const g = new T.Group(); g.position.set(px, gH(px, pz), pz); root.add(g);
     const gun = new T.Group(); gun.position.y = 1.15; g.add(gun);
@@ -1505,6 +1508,26 @@ function buildWorld() {
     else if (kind === 'umbrella') { const um = new T.Mesh(coneG, mat(0xff5fa8, .55));
       um.scale.set(1.15, .42, 1.15); um.position.y = .42; gun.add(um);
       C(gun, M.grey, .035, 1.25, 0, -.18, 0); }
+    else if (kind === 'broom' || kind === 'mop') { C(gun, mat(kind === 'broom' ? 0x9a6b3f : 0xb9c0c7, .6), .045, 1.9, 0, 0, 0, 0, Math.PI / 2);
+      const hd = new T.Mesh(coneG, mat(kind === 'broom' ? 0xd8b25a : 0xe8e4dc, .85));
+      hd.scale.set(.5, .85, .5); hd.rotation.z = Math.PI / 2; hd.position.set(1.25, 0, 0); gun.add(hd); }
+    else if (kind === 'bottle') { C(gun, mat(0x1d6a3a, .25), .17, .8, 0, -.05, 0);
+      C(gun, mat(0x1d6a3a, .25), .07, .5, 0, .55, 0); C(gun, mat(0xf2e3c9, .6), .175, .3, 0, -.08, 0); }
+    else if (kind === 'brick') { B(gun, mat(0xa8442e, .9), .72, .36, .36, 0, 0, 0);
+      B(gun, mat(0xbf5a38, .9), .74, .1, .38, 0, .14, 0); }
+    else if (kind === 'woodcrate') { B(gun, mat(0x9a6b3f, .85), .85, .85, .85, 0, 0, 0);
+      B(gun, mat(0x7d552f, .85), .9, .16, .9, 0, .2, 0); B(gun, mat(0x7d552f, .85), .9, .16, .9, 0, -.25, 0); }
+    else if (kind === 'bat') { C(gun, mat(0xc9a06a, .55), .09, 1.7, 0, 0, 0, 0, Math.PI / 2);
+      C(gun, M.dark, .055, .45, -.95, 0, 0, 0, Math.PI / 2); }
+    else if (kind === 'knife') { B(gun, mat(0xb9c0c7, .25), 1.15, .2, .045, .25, .08, 0);
+      B(gun, mat(0x6a4428, .7), .5, .13, .09, -.55, 0, 0); }
+    else if (kind === 'signboard') { B(gun, mat(0x1d9a5a, .5, 0x0d7a44, .5), 1.35, 1.5, .1, 0, .25, 0);
+      B(gun, mat(0xff5fa8, .4, 0xff2e88, .9), 1.1, 1.15, .12, 0, .25, 0);
+      C(gun, M.dark, .05, .8, 0, -.85, 0); }
+    else if (kind === 'dart') { const dt2 = new T.Mesh(coneG, mat(0xb9c0c7, .25));
+      dt2.scale.set(.09, .5, .09); dt2.rotation.z = -Math.PI / 2; dt2.position.set(.45, 0, 0); gun.add(dt2);
+      C(gun, mat(0xc8102e, .5), .045, .55, 0, 0, 0, 0, Math.PI / 2);
+      B(gun, mat(0xffd23f, .5), .3, .3, .04, -.42, 0, 0); }
     else { const bull = kind === 't86' || kind === 'xt97', mg = kind === 't75mg';
       B(gun, mat(0x2a3242, .35), .16, .24, mg ? 1.5 : 1.15, 0, 0, bull ? -.1 : 0);               // 槍身
       B(gun, mat(0x3a4038, .6), .14, .2, .5, 0, -.02, bull ? -.62 : -.78);                        // 槍托
@@ -1531,11 +1554,12 @@ function buildWorld() {
   { const spots = [[P.station, 14, 6], [P.formosa, 8, 8], [P.liuhe, -10, 12], [P.pier2, 18, -4],
       [P.arena, 20, 18], [P.ruifeng, 6, -12], [P.tower85, 12, 10], [P.love, -8, 6],
       [P.stadium, 16, 14], [P.tsmc, 10, 10], [P.asia, 12, -8], [P.dragon, 8, 8]];
-    const kinds = ['rocketcannon', 'flamethrower', 'pan', 'slipper', 'boba', 'cone', 'umbrella', 'laser', 't65k2', 't91', 'grenade', 't75mg'];
+    const kinds = ['rocketcannon', 'flamethrower', 'pan', 'broom', 'bottle', 'brick', 'signboard', 'dart', 'bat', 'knife', 'slipper', 'boba'];
     spots.forEach(([p, dx, dz], i) => weaponPickup(kinds[i % kinds.length], p.x + dx, p.z + dz));
-    for (let i = 0; i < 20; i++) { const e = pick(edges);                                        // 路邊隨機散布
+    for (let i = 0; i < 26; i++) { const e = pick(edges);                                        // 路邊隨機散布
       const pt = edgePoint(e, 15 + rnd() * Math.max(20, e.L - 30), (rnd() < .5 ? -1 : 1) * 6.8);
-      weaponPickup(kinds[Math.floor(rnd() * kinds.length)], pt.x, pt.z); } }
+      const allKinds = kinds.concat(['mop', 'woodcrate', 'cone', 'umbrella', 'laser', 't65k2', 't91', 'grenade', 't75mg', 'plasma']);
+      weaponPickup(allKinds[Math.floor(rnd() * allKinds.length)], pt.x, pt.z); } }
   // ---------- 劇情任務線：《港都發大財》五章（進度存 localStorage） ----------
   anim.story = { ch: Math.min(4, +(localStorage.getItem('kh_story_ch') || 0)), t: 0, said: false,
     chapters: [

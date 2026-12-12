@@ -4349,18 +4349,23 @@ function resolveAttack(h, a) {
     return;
   }
   const w = a.w;
-  if (k === 'fist' || k === 'bat' || k === 'pan' || k === 'cone' || k === 'umbrella') {
+  if (k === 'fist' || k === 'bat' || k === 'pan' || k === 'cone' || k === 'umbrella' || k === 'broom' || k === 'mop' || k === 'signboard' || k === 'woodcrate') {
     const o = validMelee(h, a.tgt, w) ? a.tgt : aimTarget(h, w);
     if (validMelee(h, o, w)) { damagePed(o, w.dmg, k === 'bat' ? 'bat' : 'fist', h.x, h.z);
       if (k === 'pan') { SFX.tone('square', 880, 620, 0.28, 0.3); say(o, '鏘！平底鍋？！', 2, true); }
       else if (k === 'cone') say(o, '三角錐打人啦！', 2, true);
       else if (k === 'umbrella') say(o, '愛心傘不是這樣用的！', 2, true);
+      else if (k === 'broom') say(o, '掃把打人！你是我阿嬤喔？', 2, true);
+      else if (k === 'mop') say(o, '拖把水還沒擰乾啦！', 2, true);
+      else if (k === 'signboard') say(o, '檳榔攤招牌也拿來打？！', 2, true);
+      else if (k === 'woodcrate') say(o, '木箱砸頭——小朋友齊打交喔！', 2, true);
       else (k === 'bat' ? SFX.bat : SFX.punch).call(SFX, 1);
       FX.dust(o.x, o.y + 1.3, o.z); if (k === 'bat' || k === 'pan') G.shake = Math.max(G.shake || 0, 0.25); }
-    else if (k === 'pan' && window.__KHShootNear) window.__KHShootNear(h.x, h.z, Math.sin(h.yaw), Math.cos(h.yaw), 2.6, 60); // 平底鍋也能敲碎可破壞物
+    else if ((k === 'pan' || k === 'woodcrate' || k === 'signboard') && window.__KHShootNear) window.__KHShootNear(h.x, h.z, Math.sin(h.yaw), Math.cos(h.yaw), 2.6, 70); // 近戰也能敲碎可破壞物
   } else if (k === 'knife') { const o = validMelee(h, a.tgt, w) ? a.tgt : aimTarget(h, w); if (validMelee(h, o, w)) { damagePed(o, w.dmg, 'fist', h.x, h.z); SFX.punch(1); FX.sparks(o.x, o.y + 1.2, o.z, 4); } }
   else if (w && (w.gun || w.rpg)) fireGun(h, a);
   else if (k === 'slipper') throwSlipper(h, a.tgt);
+  else if (w && w.thrown) throwLF2(h, a);
   else if (k === 'taser') fireTaser(h, a.tgt);
 }
 const _hp = new T.Vector3();
@@ -5611,11 +5616,19 @@ WEAPONS.push(
   { id: 'boba', name: '珍奶炮', range: 42, cone: 0.38, cd: 0.7, dur: 0.5, hitAt: 0.18, dmg: 45, pose: 'taser', gun: true, boba: true },
   { id: 'cone', name: '三角錐', range: 2.1, cone: 1.2, cd: 0.65, dur: 0.55, hitAt: 0.3, dmg: 70, pose: 'fist' },
   { id: 'umbrella', name: '愛心傘', range: 2.4, cone: 1.1, cd: 0.5, dur: 0.46, hitAt: 0.22, dmg: 60, pose: 'fist' },
+  // 台灣特色 LF2 風格武器：掃把/拖把/酒瓶/磚頭/木箱/檳榔攤招牌/夜市飛鏢
+  { id: 'broom', name: '掃把', range: 2.6, cone: 1.3, cd: 0.48, dur: 0.44, hitAt: 0.2, dmg: 55, pose: 'fist' },
+  { id: 'mop', name: '拖把', range: 2.7, cone: 1.3, cd: 0.58, dur: 0.52, hitAt: 0.26, dmg: 65, pose: 'fist' },
+  { id: 'signboard', name: '檳榔攤招牌', range: 2.5, cone: 1.35, cd: 0.72, dur: 0.62, hitAt: 0.34, dmg: 90, pose: 'fist' },
+  { id: 'woodcrate', name: '木箱', range: 2.2, cone: 1.25, cd: 0.8, dur: 0.66, hitAt: 0.38, dmg: 95, pose: 'fist' },
+  { id: 'bottle', name: '酒瓶', range: 26, cone: 0.5, cd: 0.6, dur: 0.5, hitAt: 0.24, dmg: 70, pose: 'taser', thrown: 'bottle' },
+  { id: 'brick', name: '磚頭', range: 24, cone: 0.5, cd: 0.65, dur: 0.52, hitAt: 0.26, dmg: 85, pose: 'taser', thrown: 'brick' },
+  { id: 'dart', name: '夜市飛鏢', range: 30, cone: 0.42, cd: 0.38, dur: 0.36, hitAt: 0.16, dmg: 50, pose: 'taser', thrown: 'dart' },
 );
 Object.assign(HOLD_TF, { knife: { p: [0.075, 0.0, 0.035], r: [0, 0, 0] }, pistol: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] }, rifle: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] }, rpg: { p: [0.08, 0.0, 0.03], r: [0, 0, 0] }, laser: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] }, plasma: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] },
   t65: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] }, t65k2: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] }, t86: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] },
   t91: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] }, xt97: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] }, t75p: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] },
-  t75mg: { p: [0.08, -0.02, 0.03], r: [0, 0, 0] }, grenade: { p: [0.08, 0.0, 0.03], r: [0, 0, 0] }, rocketcannon: { p: [0.08, 0.02, 0.03], r: [0, 0, 0] }, flamethrower: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] }, pan: { p: [0.08, 0.0, 0.03], r: [0, 0, 0] }, boba: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] }, cone: { p: [0.08, 0.0, 0.03], r: [0, 0, 0] }, umbrella: { p: [0.08, 0.0, 0.03], r: [0, 0, 0] } });
+  t75mg: { p: [0.08, -0.02, 0.03], r: [0, 0, 0] }, grenade: { p: [0.08, 0.0, 0.03], r: [0, 0, 0] }, rocketcannon: { p: [0.08, 0.02, 0.03], r: [0, 0, 0] }, flamethrower: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] }, pan: { p: [0.08, 0.0, 0.03], r: [0, 0, 0] }, boba: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] }, cone: { p: [0.08, 0.0, 0.03], r: [0, 0, 0] }, umbrella: { p: [0.08, 0.0, 0.03], r: [0, 0, 0] }, broom: { p: [0.08, 0.0, 0.03], r: [0, 0, 0] }, mop: { p: [0.08, 0.0, 0.03], r: [0, 0, 0] }, signboard: { p: [0.08, 0.0, 0.03], r: [0, 0, 0] }, woodcrate: { p: [0.08, 0.0, 0.03], r: [0, 0, 0] }, bottle: { p: [0.08, 0.0, 0.03], r: [0, 0, 0] }, brick: { p: [0.08, 0.0, 0.03], r: [0, 0, 0] }, dart: { p: [0.08, 0.0, 0.03], r: [0, 0, 0] } });
 function buildGuns(scene) {
   const g = CB.geo, dark = hexRGB('#1b1c1f'), steel = hexRGB('#b9c0c7'), wood = hexRGB('#6a4428'), olive = hexRGB('#4c5a33');
   const kn = new GB(); kn.box(-0.012, -0.05, -0.012, 0.012, 0.06, 0.012, { c: dark }); kn.box(-0.004, 0.06, -0.025, 0.004, 0.36, 0.03, { c: steel }); g.knife = kn.geo();
@@ -5674,6 +5687,27 @@ function buildGuns(scene) {
     col(new T.BoxGeometry(0.34, 0.035, 0.34).translate(0, 0.05, 0), hexRGB('#c8551a'))]); // 三角錐
   g.umbrella = mergeG([col(new T.ConeGeometry(0.34, 0.16, 14).translate(0, 0.52, 0), hexRGB('#ff5fa8')),
     col(new T.CylinderGeometry(0.012, 0.012, 0.62, 6).translate(0, 0.2, 0), steel)]); // 愛心傘
+  g.broom = mergeG([col(new T.CylinderGeometry(0.018, 0.018, 1.05, 8).translate(0, 0.45, 0), hexRGB('#9a6b3f')),
+    col(new T.ConeGeometry(0.16, 0.42, 12).rotateX(PI).translate(0, 1.12, 0), hexRGB('#d8b25a'))]); // 掃把
+  g.mop = mergeG([col(new T.CylinderGeometry(0.018, 0.018, 1.1, 8).translate(0, 0.45, 0), hexRGB('#b9c0c7')),
+    col(new T.CylinderGeometry(0.05, 0.17, 0.45, 12).translate(0, 1.15, 0), hexRGB('#e8e4dc'))]); // 拖把
+  const sb = new GB(); sb.box(-0.34, 0.08, -0.03, 0.34, 0.72, 0.03, { c: hexRGB('#1d9a5a') });
+  sb.box(-0.28, 0.18, 0.03, 0.28, 0.62, 0.045, { c: hexRGB('#ff5fa8'), f: 's' });
+  sb.box(-0.03, -0.28, -0.025, 0.03, 0.1, 0.025, { c: dark }); g.signboard = sb.geo(); // 檳榔攤招牌
+  const wc = new GB(); wc.box(-0.26, -0.05, -0.26, 0.26, 0.48, 0.26, { c: hexRGB('#9a6b3f') });
+  wc.box(-0.28, 0.16, -0.28, 0.28, 0.24, 0.28, { c: hexRGB('#7d552f') }); g.woodcrate = wc.geo(); // 木箱
+  g.bottle = mergeG([col(new T.CylinderGeometry(0.05, 0.055, 0.24, 12).translate(0, 0.14, 0), hexRGB('#1d6a3a')),
+    col(new T.CylinderGeometry(0.018, 0.04, 0.14, 10).translate(0, 0.32, 0), hexRGB('#1d6a3a')),
+    col(new T.CylinderGeometry(0.052, 0.052, 0.09, 12).translate(0, 0.13, 0), hexRGB('#f2e3c9'))]); // 酒瓶
+  const bk = new GB(); bk.box(-0.11, 0.0, -0.055, 0.11, 0.11, 0.055, { c: hexRGB('#a8442e') }); g.brick = bk.geo(); // 磚頭
+  g.dart = mergeG([col(new T.ConeGeometry(0.016, 0.14, 8).rotateX(PI / 2).translate(0, 0.05, 0.12), steel),
+    col(new T.CylinderGeometry(0.012, 0.012, 0.14, 8).rotateX(PI / 2).translate(0, 0.05, 0.0), hexRGB('#c8102e')),
+    col(new T.BoxGeometry(0.09, 0.05, 0.01).translate(0, 0.05, -0.09), hexRGB('#ffd23f'))]); // 夜市飛鏢
+  // 投擲物池（酒瓶/磚頭/飛鏢，LF2 風格）
+  GUN.thrown = [];
+  for (const kind of ['bottle', 'brick', 'dart']) for (let k = 0; k < 4; k++) {
+    const m = new T.Mesh(g[kind], CB.mat); m.visible = false; m.castShadow = true; scene.add(m);
+    GUN.thrown.push({ m, kind, on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0 }); }
   // 手榴彈投擲物池
   GUN.grenades = [];
   for (let k = 0; k < 5; k++) { const m = new T.Mesh(new T.SphereGeometry(0.09, 10, 8),
@@ -5859,7 +5893,34 @@ function explode(x, y, z) {   // 玩家武器（火箭筒/手榴彈）造成的�
   explodeArea(x, y, z, 9.5, 160, null);
   if (CB.atkCD <= 0) { addWanted(2, '當街發射火箭筒'); CB.atkCD = 10; } else addWanted(1, '爆炸');
 }
+function throwLF2(h, a) { const w = a.w, t = a.tgt;
+  const o = (GUN.thrown || []).find(q => q.kind === w.thrown && !q.on) || (GUN.thrown || []).find(q => q.kind === w.thrown);
+  if (!o) return; handPos(h, _hp);
+  const fx = Math.sin(h.yaw), fz = Math.cos(h.yaw);
+  const tx = t ? t.x : h.x + fx * 18, ty = t ? t.y + 1.25 : h.y + 1.1, tz = t ? t.z : h.z + fz * 18;
+  const ft = Math.max(0.14, Math.hypot(tx - _hp.x, tz - _hp.z) / (w.thrown === 'dart' ? 26 : 17));
+  Object.assign(o, { on: true, x: _hp.x, y: _hp.y, z: _hp.z, t: 0, dmg: w.dmg,
+    vx: (tx - _hp.x) / ft, vz: (tz - _hp.z) / ft, vy: (ty - _hp.y) / ft + 0.5 * 9.8 * ft });
+  o.m.visible = true; o.m.position.set(o.x, o.y, o.z);
+  if (SFX.on) SFX.tone('sine', w.thrown === 'dart' ? 1200 : 600, 300, 0.14, 0.12);
+  incident(h.x, h.z, 'slipper'); }
 function updateGuns(dt) {
+  for (const o of GUN.thrown || []) { if (!o.on) continue; o.t += dt;
+    o.vy -= 9.8 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt;
+    o.m.position.set(o.x, o.y, o.z); o.m.rotation.x += dt * 11; o.m.rotation.z += dt * 7;
+    let dead = o.t > 4;
+    for (const ped of HUM.list) { if (!ped.active || ped.isPlayer || ped.state === 'down') continue;
+      if (Math.hypot(ped.x - o.x, ped.z - o.z) < 0.65 && o.y > ped.y + 0.2 && o.y < ped.y + 1.95) {
+        damagePed(ped, o.dmg || 60, 'slipper', o.x - o.vx * 0.2, o.z - o.vz * 0.2);
+        say(ped, o.kind === 'bottle' ? '酒瓶丟人！' : o.kind === 'brick' ? '磚頭？！夭壽喔！' : '飛鏢中了！夜市攤主喔？', 2, true);
+        if (o.kind === 'bottle') { SFX.tone('square', 1600, 500, 0.2, 0.25); FX.sparks(o.x, o.y, o.z, 12); }
+        dead = true; break; } }
+    if (!dead && window.__KHShootNear && o.t > 0.1)
+      if (window.__KHShootNear(o.x - o.vx * dt, o.z - o.vz * dt, o.vx, o.vz, 1.2, 55)) dead = true; // 丟碎可破壞物
+    const gy = groundH(o.x, o.z);
+    if (o.y <= gy + 0.08) { if (o.kind === 'bottle') { SFX.tone('square', 1500, 400, 0.22, 0.25); FX.sparks(o.x, gy + 0.2, o.z, 14); }
+      dead = true; }
+    if (dead) { o.on = false; o.m.visible = false; } }
   for (const t of GUN.tr) if (t.t > 0 && (t.t -= dt) <= 0) t.l.visible = false;
   for (const b of GUN.beams || []) if (b.t > 0) { b.t -= dt;
     const k = Math.max(0, b.t / 0.14); b.core.material.opacity = 0.95 * k; b.halo.material.opacity = 0.4 * k;
