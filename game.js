@@ -3589,6 +3589,8 @@ function updateCamera(cam, dt) {
 // 12 主程式：載入流程、渲染器 / 後製、主迴圈、選單、動態解析度、熱更新快照
 // ============================================================
 let RENDERER, SCENE, CAMERA, COMPOSER = null, BLOOM = null, PR = 1, last = 0;
+// 增強層鉤子：暴露場景與玩家位置，讓 enh.js 把內容做進 3D 世界（非螢幕覆蓋）
+window.__KH = { scene: () => SCENE, LL, groundH, player: () => G.pcar || G.player, night: () => G.night, shake: v => { G.shake = Math.max(G.shake || 0, v); }, roadNear, ePt, edges: () => EDGES };
 const _focusTitle = { x: LOVE.x - 150, z: LOVE.z - 100 };
 function resolveQuality(name) {
   if (name !== 'auto') return QUALITY[name] || QUALITY.mid;
