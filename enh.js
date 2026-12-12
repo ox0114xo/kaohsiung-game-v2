@@ -154,3 +154,97 @@ function tick(now){let dt=Math.min(.05,(now-last)/1000);last=now;
 applyGrade();requestAnimationFrame(tick);
 setTimeout(()=>toast('🌆 高雄發大財 ULTRA'),1400);
 })();
+
+// ===== 2027 夢想高雄主題層：地標打卡/霓虹招牌/台式日常幽默/機車瀑布/廟會 =====
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+// 霓虹招牌（左右兩側，閃爍）
+const style=document.createElement('style');
+style.textContent=`@keyframes khFlick{0%,100%{opacity:1}92%{opacity:1}93%{opacity:.35}94%{opacity:1}97%{opacity:.55}98%{opacity:1}}
+.khSign{position:fixed;z-index:3;pointer-events:none;writing-mode:vertical-rl;letter-spacing:.35em;
+ font:900 17px "Noto Sans TC",sans-serif;padding:12px 5px;border-radius:8px;background:rgba(5,10,16,.55);
+ animation:khFlick 4.5s infinite}
+@media(max-width:760px){.khSign{display:none}}`;
+document.head.appendChild(style);
+[['六合夜市','#ff4f7b','left:10px;top:22%'],['珍珠奶茶','#2ef2ff','left:10px;top:52%'],
+ ['鹽酥雞','#ffb347','right:10px;top:34%'],['旗津渡輪','#7CFC9A','right:10px;top:60%'],
+ ['愛河之心','#ff8fd0','left:10px;top:76%']].forEach(([t,c,pos],i)=>{
+ const d=document.createElement('div');d.className='khSign';d.textContent=t;
+ d.style.cssText+=pos+`;color:${c};border:1.5px solid ${c};text-shadow:0 0 10px ${c},0 0 26px ${c};box-shadow:0 0 16px ${c}66,inset 0 0 12px ${c}33;animation-delay:${i*.7}s`;
+ document.body.appendChild(d)});
+// 2027 夢想高雄跑馬燈
+const ticker=document.createElement('div');
+ticker.style.cssText='position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:4;pointer-events:none;padding:5px 16px;border-radius:999px;background:rgba(8,19,27,.72);border:1px solid rgba(255,210,100,.45);color:#ffe2b3;font:800 12.5px sans-serif;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis';
+document.body.appendChild(ticker);
+const dreams=['🌆 2027 夢想高雄・靠北這我家欸','🚢 港都發大財・貨出得去人進得來','🎡 夢時代摩天輪下吃鹽酥雞','🛵 機車瀑布・高雄日常','🧋 珍奶半糖去冰・這是信仰','🏮 夜市人生・六合瑞豐我全都要','⛴ 旗津渡輪五分鐘・海鮮吃到飽','🌉 愛河夜景・全台最浪漫'];
+let di=0;ticker.textContent=dreams[0];
+setInterval(()=>{di=(di+1)%dreams.length;ticker.textContent=dreams[di]},6000);
+// 地標卡
+const card=document.createElement('div');
+card.style.cssText='position:fixed;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(128px + env(safe-area-inset-bottom,0px));z-index:4;pointer-events:none;padding:9px 13px;border-radius:14px;background:rgba(8,19,27,.8);border:1px solid rgba(46,242,255,.4);color:#e8fbff;font:700 13px sans-serif;max-width:240px;line-height:1.45';
+card.innerHTML='📍 <b>2027 夢想高雄</b><br><span style="opacity:.85">開車經過地標自動打卡，集滿 5 個有獎勵分</span>';
+document.body.appendChild(card);
+// 對話泡泡（台式日常幽默）
+const bubble=document.createElement('div');
+bubble.style.cssText='position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:4;pointer-events:none;padding:8px 15px;border-radius:16px;background:rgba(255,244,230,.94);color:#263238;font:700 13.5px sans-serif;opacity:0;transition:opacity .35s;max-width:92vw;text-align:center;box-shadow:0 6px 22px rgba(0,0,0,.35)';
+document.body.appendChild(bubble);
+let bubT=0;function say(t){bubble.textContent=t;bubble.style.opacity=1;bubT=performance.now()}
+const lines=['👵 阿嬤：少年仔，騎慢一點啦，厝邊都在看','🧋 飲料店：珍奶半糖去冰，內行的喔','🛵 機車騎士：這條我每天騎，紅綠燈我都背起來了','🍗 鹽酥雞攤：九層塔多一點？懂吃！','💋 檳榔攤姐姐揮揮手：帥哥，要不要休息一下～（你選擇專心開車）','🎤 夜市歌手：下一首獻給高雄的鄉親！','🚕 計程車大哥：這條小路我熟，跟我走','🏮 廟口阿伯：等下有陣頭，熱鬧喔','🐟 旗津阿姨：現撈的啦，進來看看','🌞 太陽公公：高雄的熱情，你感受到了嗎'];
+setInterval(()=>{if(Math.random()<.75)say(lines[(Math.random()*lines.length)|0])},26000);
+// 地標偵測（依路名）
+const marks=[
+ ['🎨 駁二藝術特區',['駁二','大義','蓬萊'],'倉庫群變身藝術特區，假日市集人擠人'],
+ ['💖 愛河',['愛河','河東','河西'],'愛河夜景，情侶約會聖地'],
+ ['🏙 85大樓・三多商圈',['三多','新光'],'高雄地標天際線，百貨公司戰場'],
+ ['🚉 高雄車站',['建國','站前','博愛'],'新車站大穹頂，回家的人都從這裡出發'],
+ ['🏮 六合夜市',['六合'],'觀光客與在地人的深夜食堂'],
+ ['🍢 瑞豐夜市',['裕誠','明華','南屏'],'在地人私心最愛，週二四五六日營業'],
+ ['🌈 美麗島站',['中山一路','中正三路'],'光之穹頂，世界最美捷運站之一'],
+ ['⛴ 旗津渡輪',['旗津','鼓山輪渡','渡船'],'五分鐘渡輪，海鮮與夕陽'],
+ ['🎡 夢時代摩天輪',['凱旋','中華五路'],'高雄之眼，跨年煙火第一排'],
+ ['🎭 衛武營',['衛武營','南京路'],'世界最大單一屋頂劇院，公園野餐日常'],
+ ['🐉 蓮池潭龍虎塔',['蓮池潭','左營大路'],'龍口進虎口出，消災解厄']];
+let visited=new Set(JSON.parse(localStorage.getItem('kh_marks')||'[]'));
+let curMark='',markCd=0;
+function street(){const e=$('stZh');return e?e.textContent:''}
+// 機車瀑布 + 廟會煙火（自有畫布）
+const cv=document.createElement('canvas');
+cv.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3';
+document.body.appendChild(cv);const x=cv.getContext('2d');
+let W,H;function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight}rs();addEventListener('resize',rs);
+let scooters=[],fireworks=[],nextEvent=performance.now()+20000,eventKind=0;
+function scooterFall(){for(let i=0;i<46;i++)scooters.push({x:Math.random()*W,y:-40-Math.random()*H*.5,
+ v:2.2+Math.random()*2.6,s:20+Math.random()*16,e:['🛵','🏍️','🛵','🚲'][(Math.random()*4)|0]});
+ say('🛵 機車瀑布來了！高雄日常，綠燈一亮全員衝刺')}
+function templeFest(){for(let i=0;i<7;i++){const cx=W*(.15+Math.random()*.7),cy=H*(.18+Math.random()*.25);
+ const cols=['#ffd23f','#ff4f7b','#2ef2ff','#7CFC9A','#ff8fd0'];
+ for(let j=0;j<44;j++){const a=Math.random()*6.283,v=60+Math.random()*190;
+  fireworks.push({x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1.4+Math.random(),c:cols[(Math.random()*cols.length)|0]})}}
+ say('🏮 廟會陣頭經過！鑼鼓喧天，鞭炮煙火齊放')}
+let last=performance.now();
+function tick(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+ x.clearRect(0,0,W,H);
+ for(let i=scooters.length-1;i>=0;i--){const s=scooters[i];s.y+=s.v*60*dt;s.x+=Math.sin(now/300+s.y/40)*1.1;
+  if(s.y>H+50){scooters.splice(i,1);continue}
+  x.font=s.s+'px serif';x.fillText(s.e,s.x,s.y)}
+ for(let i=fireworks.length-1;i>=0;i--){const p=fireworks[i];p.life-=dt;
+  if(p.life<=0){fireworks.splice(i,1);continue}
+  p.vy+=150*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
+  x.globalAlpha=Math.min(1,p.life);x.fillStyle=p.c;x.beginPath();x.arc(p.x,p.y,2.6,0,7);x.fill()}
+ x.globalAlpha=1;
+ if(bubT&&now-bubT>4200){bubble.style.opacity=0;bubT=0}
+ // 地標打卡
+ if(now>markCd){markCd=now+900;const st=street();
+  for(const [name,keys,desc] of marks){if(keys.some(k=>st.includes(k))){
+   if(curMark!==name){curMark=name;const first=!visited.has(name);
+    if(first){visited.add(name);localStorage.setItem('kh_marks',JSON.stringify([...visited]))}
+    card.innerHTML=`📍 <b>${name}</b>${first?' ✨新打卡！':''}<br><span style="opacity:.88">${desc}</span><br><span style="color:#ffd23f">地標打卡 ${visited.size}/${marks.length}${visited.size>=5?'・🏆 高雄通！':''}</span>`;
+    say(first?`📍 打卡成功：${name}，靠北這我家欸！`:`📍 又經過${name}，熟門熟路`)}
+   break}}}
+ if(now>nextEvent){nextEvent=now+42000+Math.random()*26000;
+  if(eventKind++%2===0)scooterFall();else templeFest()}
+ requestAnimationFrame(tick)}
+requestAnimationFrame(tick);
+setTimeout(()=>say('🌆 歡迎來到 2027 夢想高雄，港都發大財！'),2600);
+})();
