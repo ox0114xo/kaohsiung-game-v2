@@ -189,8 +189,8 @@ function buildWorld() {
     glass: new T.MeshStandardMaterial({ color: 0x7fd4ff, roughness: .15, metalness: .4, transparent: true, opacity: .75 }),
     leaf: mat(0x2e7d46), trunk: mat(0x6b4a2f), cream: mat(0xf5ead2), roof: mat(0x9c3b2e),
   };
-  const boxG = new T.BoxGeometry(1, 1, 1), cylG = new T.CylinderGeometry(.5, .5, 1, 10),
-    sphG = new T.SphereGeometry(.5, 10, 8), coneG = new T.ConeGeometry(.5, 1, 10);
+  const boxG = new T.BoxGeometry(1, 1, 1), cylG = new T.CylinderGeometry(.5, .5, 1, 20),
+    sphG = new T.SphereGeometry(.5, 18, 14), coneG = new T.ConeGeometry(.5, 1, 18);
   function B(parent, m, sx, sy, sz, px, py, pz, ry) { const o = new T.Mesh(boxG, m);
     o.scale.set(sx, sy, sz); o.position.set(px, py, pz); if (ry) o.rotation.y = ry; parent.add(o); return o; }
   function C(parent, m, r, h, px, py, pz, rz, rx) { const o = new T.Mesh(cylG, m);
@@ -375,55 +375,173 @@ function buildWorld() {
     g.userData.parts = parts; g.userData.ph = rnd() * 9;
     anim.people.push(g); if (anim.people.length > 240) anim.people.splice(0, 80);
     return g; }
-  const scooterCols = [0xd8d8dc, 0x22242a, 0xc8102e, 0x2456a6, 0x2e8b8b, 0xf2c14e, 0x8a4b9e, 0xe8e3d8];
+  const scooterCols = [0xd8d8dc, 0x22242a, 0xc8102e, 0x2456a6, 0x2e8b8b, 0xf2c14e, 0x8a4b9e, 0xe8e3d8, 0x1f6f4a, 0xff7b39];
+  // 帥氣機車：曲面車殼（高面數球體塑形）/燈具/輻條輪框碟煞/鍍鉻排氣管，新車老車都精緻
+  function SP(parent, m, sx, sy, sz, px, py, pz, rx, ry, rz) { const o = new T.Mesh(sphHi, m);
+    o.scale.set(sx, sy, sz); o.position.set(px, py, pz);
+    if (rx) o.rotation.x = rx; if (ry) o.rotation.y = ry; if (rz) o.rotation.z = rz; parent.add(o); return o; }
+  function tube(parent, m, r1, r2, len, px, py, pz, rx, rz) {
+    const o = new T.Mesh(new T.CylinderGeometry(r1, r2, len, 16), m);
+    o.position.set(px, py, pz); if (rx) o.rotation.x = rx; if (rz) o.rotation.z = rz; parent.add(o); return o; }
+  function fender(parent, m, r, tubeR, px, py, pz) {
+    const o = new T.Mesh(new T.TorusGeometry(r, tubeR, 10, 24, Math.PI * .95), m);
+    o.position.set(px, py, pz); o.rotation.y = Math.PI / 2; o.scale.x = 1; parent.add(o); return o; }
+  function motoWheel(parent, r, w, px, py, pz, spoked) { const g = new T.Group();
+    g.position.set(px, py, pz); parent.add(g);
+    const tire = new T.Mesh(new T.TorusGeometry(r - w / 2, w / 2, 12, 28), mat(0x16181c, .92));
+    tire.rotation.y = Math.PI / 2; g.add(tire);                                                  // 輪胎（圓潤胎面）
+    const rimM = mat(spoked ? 0xc8ccd4 : 0x2c2f34, .3, 0, 0); rimM.metalness = .8;
+    const rim = new T.Mesh(new T.TorusGeometry(r * .62, .028, 8, 28), rimM);
+    rim.rotation.y = Math.PI / 2; g.add(rim);                                                    // 輪框
+    tube(g, rimM, r * .16, r * .16, w * .9, 0, 0, 0, 0, Math.PI / 2);                           // 輪轂
+    const nSp = spoked ? 12 : 5;
+    for (let i = 0; i < nSp; i++) { const sp = B(g, rimM, w * .45, r * 1.18, spoked ? .014 : r * .17, 0, 0, 0);
+      sp.rotation.x = i * Math.PI / nSp; }                                                       // 輻條/鋼絲
+    const disc = tube(g, mat(0xb9c2cc, .25), r * .42, r * .42, .022, w * .42, 0, 0, 0, Math.PI / 2);
+    disc.material.metalness = .85;                                                               // 碟煞盤
+    B(g, mat(0xc8102e, .4), .05, r * .34, r * .3, w * .5, r * .3, r * .28);                      // 紅色卡鉗
+    g.userData.spin = true; return g; }
   function scooter(parent, opt) { opt = opt || {}; const g = new T.Group(); parent.add(g);
-    // 老偉士/新偉士/新速克達/檔車大雜燴（極度台灣化車流）
-    const kind = opt.kind || pick(['scooter', 'scooter', 'scooter', 'vespa-old', 'vespa-new', 'gear', 'gear']);
-    const vespaCols = [0xa8c8b8, 0xf2e3c9, 0x9fc4d8, 0xe8b8c4, 0xc8102e, 0xf2f2f2];
+    // 車流大雜燴：新速克達流線/老偉士圓潤經典/新偉士/老BMW水平對臥/檔車
+    const kind = opt.kind || pick(['scooter', 'scooter', 'scooter', 'vespa-old', 'vespa-new', 'bmw-old', 'gear', 'gear']);
+    const vespaCols = [0xa8c8b8, 0xf2e3c9, 0x9fc4d8, 0xe8b8c4, 0xc8102e, 0xf2f2f2, 0x7fae9c];
+    const bmwCols = [0x1c1c20, 0x22242a, 0x2c3e50, 0x4a2020];
     const body = new T.MeshStandardMaterial({ color: opt.color ||
-      pick(kind.startsWith('vespa') ? vespaCols : scooterCols), roughness: .3, metalness: .45, envMapIntensity: 1.15 });
+      pick(kind.startsWith('vespa') ? vespaCols : kind === 'bmw-old' ? bmwCols : scooterCols),
+      roughness: .22, metalness: .55, envMapIntensity: 1.35 });                                  // 烤漆亮面
+    const chrome = mat(0xd8dee6, .16); chrome.metalness = .92; chrome.envMapIntensity = 1.5;
+    const darkMetal = mat(0x2c2f34, .42); darkMetal.metalness = .7;
+    const lens = mat(0xfff6d8, .18, 0xffedb5, 1.1), tailLens = mat(0xff2233, .25, 0xff2233, .95);
+    const amber = mat(0xffa51e, .3, 0xff9500, .8);
+    const seatM = mat(kind === 'vespa-old' || kind === 'bmw-old' ? 0x6b4a2f : 0x1c1c20, .68);
+    const wheels = [];
+    const mirrorPair = (y, z, spread) => { for (const sx of [-1, 1]) {
+      tube(g, chrome, .014, .014, .34, sx * spread, y + .12, z, 0, sx * .35);                    // 後照鏡桿
+      SP(g, darkMetal, .15, .11, .045, sx * (spread + .07), y + .3, z);
+      SP(g, mat(0xcfe4f2, .1), .125, .09, .02, sx * (spread + .07), y + .3, z - .03); } };      // 鏡面
+    const signals = (y, z, spread) => { for (const sx of [-1, 1])
+      SP(g, amber, .09, .07, .07, sx * spread, y, z); };                                         // 方向燈
     if (kind === 'vespa-old' || kind === 'vespa-new') {
-      const rear = S(g, body, .42, 0, .58, -.42, .95); rear.scale.x = .62; rear.scale.z = 1.15;   // 圓潤車尾
-      B(g, body, .34, .3, .75, 0, .48, .12);                                                     // 中央踏板車身
-      const shield = S(g, body, .4, 0, .82, .5, 1.15); shield.scale.x = .62; shield.scale.z = .42; // 圓弧前擋
-      B(g, mat(kind === 'vespa-old' ? 0x6b4a2f : 0x1c1c20, .75), .4, .15, .82, 0, .9, -.38);     // 座墊（老車棕皮）
-      C(g, mat(0xc8ccd4, .25), .035, .34, 0, 1.18, .44, .35);                                   // 龍頭柱
-      B(g, M.black, .56, .06, .06, 0, 1.3, .38);                                                // 把手
-      const lamp = S(g, mat(0xfff2b0, .25, 0xffdd66, .9), .11, 0, 1.24, .5); lamp.scale.z = .7; // 圓頭燈
-      C(g, mat(0xc8ccd4, .3), .12, .05, 0, 1.24, .44, 0, Math.PI / 2);                         // 燈框鍍鉻
-      for (const sx of [-1, 1]) { C(g, M.black, .035, .3, sx * .3, 1.42, .36, sx * .25);         // 後照鏡桿
-        S(g, mat(0xd8e2ea, .2), .075, sx * .36, 1.56, .36); }
-      if (kind === 'vespa-old') { B(g, mat(0xc8ccd4, .35), .05, .34, .5, -.3, .55, -.55);        // 側邊備胎架感
-        C(g, M.black, .2, .09, -.32, .55, -.55, 0, Math.PI / 2); }                               // 備胎
-      wheel(g, .24, .12, 0, .24, .62); wheel(g, .24, .12, 0, .24, -.78);
-    } else if (kind === 'gear') {                                                                // 檔車
-      const tank = S(g, body, .3, 0, .88, .08, .75); tank.scale.x = .72; tank.scale.z = 1.5;     // 油箱
-      B(g, M.black, .34, .14, .95, 0, .92, -.48);                                                // 長座墊
-      B(g, mat(0x2c2f34, .55), .36, .42, .55, 0, .48, -.02);                                     // 引擎
-      C(g, mat(0xc8ccd4, .3), .055, .95, .24, .42, -.42, 0, Math.PI / 2 - .12);                  // 排氣管
-      const fork = C(g, mat(0xc8ccd4, .3), .04, .95, 0, .72, .58, 0, .42);                       // 前叉
-      B(g, M.black, .6, .06, .06, 0, 1.18, .42);
-      const lamp = S(g, mat(0xfff2b0, .25, 0xffdd66, .9), .1, 0, 1.02, .66); lamp.scale.z = .7;
-      for (const [wz] of [[.72], [-.82]]) { const tw = new T.Mesh(new T.TorusGeometry(.3, .055, 7, 20), M.black);
-        tw.position.set(0, .3, wz); tw.rotation.y = Math.PI / 2; g.add(tw);                      // 鋼絲輪
-        C(g, mat(0xc8ccd4, .3), .07, .1, 0, .3, wz, 0, Math.PI / 2);
-        for (let i = 0; i < 4; i++) { const sp = B(g, mat(0x9aa1a9, .35), .025, .56, .025, 0, .3, wz);
-          sp.rotation.x = i * Math.PI / 4; } }
-    } else {                                                                                     // 新速克達
-      B(g, body, .42, .5, 1.15, 0, .52, -.28);
-      B(g, M.black, .4, .16, .85, 0, .86, -.35);
-      const shield = B(g, body, .46, .85, .14, 0, .78, .52); shield.rotation.x = -.22;
-      B(g, M.black, .55, .07, .07, 0, 1.22, .42);
-      wheel(g, .27, .13, 0, .27, .62); wheel(g, .27, .13, 0, .27, -.78);
-      B(g, mat(0xfff2b0, .3, 0xffdd66, .8), .2, .12, .05, 0, .98, .62);
-      B(g, mat(0xff3344, .3, 0xff2233, .8), .24, .09, .05, 0, .78, -.88); }                     // 尾燈
-    g.userData.kind = kind;
+      const old = kind === 'vespa-old';
+      SP(g, body, .52, .62, 1.05, 0, .6, -.42);                                                  // 圓潤胖車尾
+      for (const sx of [-1, 1]) SP(g, body, .2, .44, .72, sx * .24, .58, -.48);                  // 側邊引擎蓋圓弧
+      SP(g, body, .34, .34, .8, 0, .46, .14);                                                    // 中央龍骨踏板
+      B(g, mat(0x22242a, .85), .36, .045, .62, 0, .6, .18);                                     // 踏板橡膠墊
+      for (const sx of [-1, 1]) B(g, chrome, .035, .03, .6, sx * .17, .62, .18);                 // 踏板鍍鉻條
+      const shield = SP(g, body, .5, 1.0, .3, 0, .86, .52, -.16);                                // 圓弧前擋（腿盾）
+      SP(g, body, .3, .5, .18, 0, .62, .66, -.16);                                               // 前擋鼻尖
+      B(g, chrome, .045, .62, .03, 0, .82, .7).rotation.x = -.16;                                // 前擋鍍鉻飾條
+      SP(g, chrome, .09, .13, .05, 0, 1.02, .68);                                                // 喇叭蓋徽章
+      fender(g, body, .3, .085, 0, .26, .64);                                                    // 前土除
+      SP(g, seatM, .44, .2, .95, 0, .94, -.4);                                                   // 座墊（老車棕皮）
+      SP(g, seatM, .4, .16, .4, 0, .97, -.78);                                                   // 後座墊
+      B(g, mat(0xf2e3c9, .7), .3, .02, .03, 0, 1.03, -.62);                                      // 座墊縫線
+      tube(g, chrome, .032, .038, .4, 0, 1.24, .46, .3);                                         // 龍頭柱
+      SP(g, body, .3, .17, .34, 0, 1.38, .42);                                                   // 龍頭殼
+      tube(g, chrome, .024, .024, .58, 0, 1.4, .38, 0, Math.PI / 2);                             // 把手
+      for (const sx of [-1, 1]) tube(g, mat(0x1c1c20, .8), .034, .034, .15, sx * .3, 1.4, .38, 0, Math.PI / 2); // 握把
+      const lampRing = new T.Mesh(new T.TorusGeometry(.105, .028, 10, 24), chrome);
+      lampRing.position.set(0, 1.38, .58); g.add(lampRing);                                      // 圓頭燈鍍鉻框
+      SP(g, lens, .19, .19, .1, 0, 1.38, .57);                                                   // 圓頭燈
+      SP(g, chrome, .13, .06, .13, 0, 1.52, .44);                                                // 速度表
+      mirrorPair(1.42, .36, .26); signals(.98, .62, .27);
+      SP(g, tailLens, .16, .12, .07, 0, .78, -.96);                                              // 尾燈
+      B(g, mat(0xf4f6f8, .5), .3, .17, .025, 0, .58, -.97);                                      // 車牌
+      tube(g, chrome, .045, .06, .62, .26, .34, -.62, Math.PI / 2 - .1);                         // 排氣管
+      if (old) { const spare = motoWheel(g, .23, .1, -.34, .58, -.52, true);                     // 側邊備胎
+        spare.rotation.y = Math.PI / 2; wheels.push(spare);
+        tube(g, chrome, .02, .02, .3, 0, 1.06, -.92, Math.PI / 2.6);                             // 後貨架
+        B(g, chrome, .42, .03, .34, 0, 1.12, -.98); }
+      wheels.push(motoWheel(g, .26, .13, 0, .26, .64, old), motoWheel(g, .26, .13, 0, .26, -.8, old));
+    } else if (kind === 'bmw-old') {                                                             // 老BMW：水平對臥雙缸
+      SP(g, body, .46, .5, .95, 0, .92, .02);                                                    // 淚滴油箱
+      B(g, chrome, .47, .05, .5, 0, .98, .08);                                                   // 油箱鍍鉻飾條
+      for (const sx of [-1, 1]) SP(g, mat(0xf2f2f2, .35), .03, .17, .17, sx * .235, .95, .22);   // 藍白圓徽（簡化）
+      SP(g, seatM, .42, .18, .85, 0, .95, -.58);                                                  // 皮座墊
+      tube(g, darkMetal, .05, .05, 1.15, 0, .62, -.1, Math.PI / 2 - .06);                        // 車架主樑
+      SP(g, darkMetal, .42, .44, .55, 0, .48, .05);                                              // 引擎本體
+      for (const sx of [-1, 1]) { for (let i = 0; i < 4; i++)                                    // 水平對臥汽缸散熱鰭片
+          tube(g, darkMetal, .115 - i * .008, .115 - i * .008, .045, sx * (.26 + i * .055), .46, .18, 0, Math.PI / 2);
+        SP(g, chrome, .1, .2, .24, sx * .47, .46, .18);                                          // 汽門蓋
+        tube(g, chrome, .042, .05, 1.05, sx * .3, .3, -.45, Math.PI / 2 - .05);                   // 雙出鍍鉻排氣管
+        tube(g, darkMetal, .055, .07, .34, sx * .3, .27, -.98, Math.PI / 2 - .05); }              // 魚雷尾管
+      for (const sx of [-1, 1]) tube(g, chrome, .03, .03, 1.0, sx * .09, .72, .62, .42);         // 前叉雙管
+      fender(g, body, .37, .07, 0, .34, .78); fender(g, body, .37, .07, 0, .34, -.85);            // 前後土除
+      tube(g, chrome, .024, .024, .66, 0, 1.22, .42, 0, Math.PI / 2);                            // 把手
+      for (const sx of [-1, 1]) tube(g, mat(0x1c1c20, .8), .036, .036, .16, sx * .34, 1.22, .42, 0, Math.PI / 2);
+      const lampRing = new T.Mesh(new T.TorusGeometry(.13, .032, 10, 26), chrome);
+      lampRing.position.set(0, 1.08, .68); g.add(lampRing);                                      // 大圓燈鍍鉻框
+      SP(g, lens, .24, .24, .13, 0, 1.08, .66);                                                  // 大圓頭燈
+      SP(g, chrome, .15, .07, .15, 0, 1.3, .46);                                                 // 儀表
+      mirrorPair(1.24, .4, .3); signals(.92, .62, .3);
+      SP(g, tailLens, .15, .11, .07, 0, .82, -1.06);
+      B(g, mat(0xf4f6f8, .5), .32, .18, .025, 0, .62, -1.04);
+      tube(g, darkMetal, .035, .035, .8, .16, .5, -.62, .5);                                     // 後避震
+      tube(g, darkMetal, .035, .035, .8, -.16, .5, -.62, .5);
+      wheels.push(motoWheel(g, .35, .13, 0, .35, .8, true), motoWheel(g, .35, .15, 0, .35, -.88, true));
+    } else if (kind === 'gear') {                                                                // 檔車：街車/復古
+      SP(g, body, .44, .46, .9, 0, .9, .06);                                                     // 油箱曲面
+      SP(g, body, .4, .3, .5, 0, .82, .42, .3);                                                  // 油箱前緣
+      B(g, mat(0x111318, .5), .2, .035, .55, 0, 1.1, .05);                                       // 油箱中線
+      SP(g, seatM, .4, .17, .95, 0, .94, -.55);                                                  // 長座墊
+      SP(g, body, .38, .26, .45, 0, .88, -.92, -.18);                                            // 翹尾殼
+      SP(g, darkMetal, .4, .46, .6, 0, .48, -.02);                                               // 引擎
+      for (let i = 0; i < 3; i++) B(g, darkMetal, .44, .035, .5, 0, .38 + i * .13, .02);         // 引擎散熱鰭
+      tube(g, chrome, .04, .052, .95, .25, .36, -.5, Math.PI / 2 - .14);                         // 排氣管
+      tube(g, darkMetal, .065, .08, .3, .25, .43, -.95, Math.PI / 2 - .14);                      // 尾段
+      for (const sx of [-1, 1]) tube(g, chrome, .032, .032, 1.02, sx * .1, .74, .6, .4);         // 倒叉前叉
+      fender(g, body, .36, .065, 0, .34, .76);
+      tube(g, darkMetal, .024, .024, .64, 0, 1.2, .4, 0, Math.PI / 2);
+      for (const sx of [-1, 1]) tube(g, mat(0x1c1c20, .8), .035, .035, .15, sx * .33, 1.2, .4, 0, Math.PI / 2);
+      SP(g, darkMetal, .34, .3, .22, 0, 1.02, .62, .25);                                         // 頭燈罩
+      SP(g, lens, .26, .17, .08, 0, 1.0, .72, .25);                                              // LED頭燈
+      mirrorPair(1.22, .38, .29); signals(.88, .6, .29);
+      SP(g, tailLens, .2, .09, .06, 0, .92, -1.12);
+      B(g, mat(0xf4f6f8, .5), .3, .17, .025, 0, .7, -1.08).rotation.x = -.3;
+      tube(g, mat(0xc8102e, .4), .04, .04, .62, 0, .62, -.55, .55);                              // 紅色後避震
+      wheels.push(motoWheel(g, .34, .14, 0, .34, .78, false), motoWheel(g, .34, .17, 0, .34, -.86, false));
+    } else {                                                                                     // 新速克達：流線運動風
+      SP(g, body, .5, .58, 1.2, 0, .56, -.34);                                                   // 車身主殼曲面
+      for (const sx of [-1, 1]) { SP(g, body, .18, .4, .85, sx * .23, .6, -.42);                 // 側殼
+        const stripe = B(g, mat(0x111318, .4), .03, .09, .8, sx * .32, .66, -.4);                // 側殼拉線
+        stripe.rotation.x = -.12; }
+      SP(g, body, .42, .34, .62, 0, .5, .22);                                                    // 踏板龍骨
+      B(g, mat(0x22242a, .85), .38, .045, .55, 0, .62, .24);                                     // 踏板墊
+      const apron = SP(g, body, .54, 1.02, .34, 0, .88, .54, -.24);                              // 流線前斜板
+      SP(g, mat(0x111318, .35), .3, .62, .16, 0, .82, .68, -.24);                                // 前斜板黑飾蓋
+      for (const sx of [-1, 1]) { const led = B(g, lens, .17, .075, .05, sx * .16, 1.06, .7);    // 雙LED頭燈（銳利）
+        led.rotation.set(-.24, sx * -.28, sx * .3);
+        SP(g, amber, .08, .06, .06, sx * .27, .92, .66); }                                       // 方向燈
+      const shieldGlass = SP(g, new T.MeshStandardMaterial({ color: 0x9fd4e8, roughness: .08,
+        metalness: .3, transparent: true, opacity: .42 }), .44, .5, .05, 0, 1.42, .5, -.38);     // 風鏡
+      SP(g, seatM, .46, .2, 1.0, 0, .92, -.42);                                                  // 階梯座墊
+      SP(g, seatM, .42, .15, .42, 0, .99, -.82);
+      B(g, mat(0xc8102e, .5), .34, .025, .03, 0, 1.0, -.6);                                      // 座墊紅縫線
+      SP(g, body, .4, .3, .5, 0, .84, -.92, -.22);                                               // 翹尾
+      const grab = new T.Mesh(new T.TorusGeometry(.17, .028, 8, 20, Math.PI), darkMetal);
+      grab.position.set(0, .98, -1.02); grab.rotation.y = Math.PI / 2; g.add(grab);              // 後扶手
+      SP(g, tailLens, .3, .1, .07, 0, .86, -1.13);                                               // LED尾燈
+      B(g, mat(0xf4f6f8, .5), .3, .17, .025, 0, .64, -1.1).rotation.x = -.25;                    // 車牌
+      tube(g, darkMetal, .035, .035, .42, 0, 1.26, .44, .28);                                    // 龍頭柱
+      SP(g, body, .36, .18, .3, 0, 1.4, .42);                                                    // 龍頭殼
+      B(g, mat(0x0e2a3a, .2, 0x1e90c8, .7), .2, .11, .03, 0, 1.46, .36).rotation.x = -.5;        // TFT儀表
+      tube(g, darkMetal, .024, .024, .6, 0, 1.42, .38, 0, Math.PI / 2);
+      for (const sx of [-1, 1]) tube(g, mat(0x1c1c20, .8), .035, .035, .15, sx * .31, 1.42, .38, 0, Math.PI / 2);
+      mirrorPair(1.44, .36, .27);
+      for (const sx of [-1, 1]) tube(g, chrome, .03, .03, .78, sx * .1, .62, .6, .38);           // 前叉
+      fender(g, body, .33, .075, 0, .3, .66);                                                    // 前土除
+      tube(g, chrome, .045, .06, .78, .27, .38, -.6, Math.PI / 2 - .18);                         // 上翹排氣管
+      tube(g, darkMetal, .07, .085, .3, .27, .47, -.98, Math.PI / 2 - .18);                      // 尾段
+      SP(g, darkMetal, .16, .3, .55, -.26, .42, -.62);                                           // 傳動蓋
+      wheels.push(motoWheel(g, .3, .14, 0, .3, .68, false), motoWheel(g, .3, .16, 0, .3, -.84, false));
+    }
+    g.userData.kind = kind; g.userData.wheels = wheels;
     const eightyNine = rnd() < .2;                                                               // 八加九改車
-    if (eightyNine) { C(g, mat(0xc8ccd4, .3), .075, .72, .3, .34, -.62, 0, Math.PI / 2 - .18);   // 大排氣管
-      C(g, mat(0x1c1c20, .5), .09, .16, .3, .38, -.98, 0, Math.PI / 2 - .18);
-      const pl = B(g, mat(0xf4f6f8, .5), .34, .18, .03, 0, .62, -.95); pl.rotation.x = -.85;    // 翹牌
+    if (eightyNine) { tube(g, chrome, .07, .085, .78, .32, .36, -.66, Math.PI / 2 - .2);         // 大排氣管
+      tube(g, mat(0x1c1c20, .5), .095, .11, .2, .32, .44, -1.04, Math.PI / 2 - .2);
+      const pl = B(g, mat(0xf4f6f8, .5), .34, .18, .03, 0, .66, -1.0); pl.rotation.x = -.85;     // 翹牌
       g.userData.eightyNine = true; }
-    if (opt.rider !== false) { const r = new T.Group(); r.position.set(0, .78, -.3); g.add(r);
+    if (opt.rider !== false) { const r = new T.Group(); r.position.set(0, .82, -.34); g.add(r);
       const shirt = shirtMat(eightyNine ? pick([0x1c1c20, 0xf2f2f2]) : pick(shirtCols)),
         pants = mat(pick([0x2b3a55, 0x333333, 0x6b7c8d]), .9);
       const skin = mat(pick(skinTones), .62);
@@ -1033,13 +1151,14 @@ function buildWorld() {
       speed: 6.5, stopT: 0, turnT: 0, ph: 0, shoutT: 4 };
     spawnAgent(a, P.station.x, P.station.z); a.speed = 6.5; anim.campaign.push(a); }
   // ---------- 玩家周邊區塊：停滿機車/待轉區/人肉擋車（移動時重建） ----------
-  const parkedBody = new T.InstancedMesh(boxG, new T.MeshStandardMaterial({ roughness: .4 }), 220);
-  const parkedSeat = new T.InstancedMesh(boxG, M.black, 220);
-  const parkedShield = new T.InstancedMesh(boxG, new T.MeshStandardMaterial({ roughness: .4 }), 220);
-  const parkedWheel = new T.InstancedMesh(new T.CylinderGeometry(.27, .27, .13, 10), M.black, 440);
+  const parkedBody = new T.InstancedMesh(sphHi, new T.MeshStandardMaterial({ roughness: .28, metalness: .5, envMapIntensity: 1.2 }), 220);
+  const parkedSeat = new T.InstancedMesh(sphHi, M.black, 220);
+  const parkedShield = new T.InstancedMesh(sphHi, new T.MeshStandardMaterial({ roughness: .28, metalness: .5, envMapIntensity: 1.2 }), 220);
+  const parkedWheel = new T.InstancedMesh(new T.TorusGeometry(.2, .075, 10, 22), mat(0x16181c, .92), 440);
+  const parkedHub = new T.InstancedMesh(new T.CylinderGeometry(.15, .15, .15, 18), mat(0x9aa1a9, .3), 440);
   const slotLine = new T.InstancedMesh(planeG, new T.MeshBasicMaterial({ color: 0xf2f2f2, transparent: true,
     opacity: .75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }), 260);
-  for (const im of [parkedBody, parkedSeat, parkedShield, parkedWheel, slotLine]) {
+  for (const im of [parkedBody, parkedSeat, parkedShield, parkedWheel, parkedHub, slotLine]) {
     im.frustumCulled = false; root.add(im); }
   slotLine.renderOrder = 2;
   // 台灣街屋/透天/公寓元件（instanced）：牆面/鐵窗/冷氣室外機/水塔/違建鐵皮/騎樓柱/盆栽/三角錐
@@ -1087,17 +1206,17 @@ function buildWorld() {
             const place = (im, i, lx, ly, lz, scx, scy, scz, extraRx) => {
               const c = Math.cos(syaw), sn = Math.sin(syaw);
               dummy.position.set(sx + lx * c + lz * sn, sy + ly, sz - lx * sn + lz * c);
-              dummy.rotation.set(extraRx || 0, syaw, 0); dummy.scale.set(scx, scy, scz);
+              dummy.rotation.set(extraRx || 0, syaw + (extraRx === 9 ? Math.PI / 2 : 0), 0); dummy.scale.set(scx, scy, scz);
               dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); };
-            place(parkedBody, bi, 0, .52, -.28, .42, .5, 1.15); parkedBody.setColorAt(bi, col);
-            place(parkedShield, bi, 0, .78, .52, .46, .85, .14); parkedShield.setColorAt(bi, col);
-            place(parkedSeat, bi, 0, .86, -.35, .4, .16, .85);
-            if (wi < 438) { place(parkedWheel, wi++, 0, .27, .62, 1, 1, 1, Math.PI / 2);
-              place(parkedWheel, wi++, 0, .27, -.78, 1, 1, 1, Math.PI / 2); }
+            place(parkedBody, bi, 0, .56, -.3, .5, .58, 1.2); parkedBody.setColorAt(bi, col);
+            place(parkedShield, bi, 0, .88, .54, .54, 1.0, .32); parkedShield.setColorAt(bi, col);
+            place(parkedSeat, bi, 0, .92, -.42, .46, .2, 1.0);
+            if (wi < 438) { place(parkedWheel, wi, 0, .28, .66, 1, 1, 1, 9); place(parkedHub, wi++, 0, .28, .66, 1, 1, 1, Math.PI / 2);
+              place(parkedWheel, wi, 0, .28, -.82, 1, 1, 1, 9); place(parkedHub, wi++, 0, .28, -.82, 1, 1, 1, Math.PI / 2); }
             bi++; } } } }
     parkedBody.count = parkedSeat.count = parkedShield.count = bi;
-    parkedWheel.count = wi; slotLine.count = li;
-    for (const im of [parkedBody, parkedSeat, parkedShield, parkedWheel, slotLine])
+    parkedWheel.count = wi; parkedHub.count = wi; slotLine.count = li;
+    for (const im of [parkedBody, parkedSeat, parkedShield, parkedWheel, parkedHub, slotLine])
       im.instanceMatrix.needsUpdate = true;
     if (parkedBody.instanceColor) parkedBody.instanceColor.needsUpdate = true;
     if (parkedShield.instanceColor) parkedShield.instanceColor.needsUpdate = true;
@@ -1178,14 +1297,20 @@ function buildWorld() {
       for (const [lx, lz, sx, sz] of [[0, -2.2, 5.6, .28], [0, 2.2, 5.6, .28], [-2.7, 0, .28, 4.7], [2.7, 0, .28, 4.7]]) {
         const m = new T.Mesh(planeG, lineM); m.scale.set(sx, 1, sz); m.position.set(lx, .08, lz);
         m.renderOrder = 2; wg.add(m); }
-      const carInBox = rnd() < .45;
-      if (carInBox) car(wg, null, 0, 0, 0, Math.PI / 2 + (rnd() - .5) * .2);  // 汽車停在待轉區
-      const nWait = carInBox ? 3 : 7;
+      const carInBox = rnd() < .35;
+      let waitCar = null;
+      if (carInBox) waitCar = car(wg, null, 0, 0, 0, Math.PI / 2 + (rnd() - .5) * .2);  // 汽車停在待轉區（綠燈也會開走）
+      const nWait = carInBox ? 3 : 7, riders = [];
       for (let i = 0; i < nWait; i++) { const sc = scooter(wg, { slippers: rnd() < .5, bento: i === 0 });
-        sc.position.set(-2 + (i % 4) * 1.35, 0, carInBox ? 3.4 : -1.2 + Math.floor(i / 4) * 2.2);
-        sc.rotation.y = (rnd() - .5) * .25;
-        if (sc.userData.bento) sc.userData.bento.visible = true; }
-      anim.waitBox = wg; }
+        const x0 = -2 + (i % 4) * 1.35, z0 = carInBox ? 3.4 : -1.2 + Math.floor(i / 4) * 2.2;
+        sc.position.set(x0, 0, z0);
+        const yaw0 = (rnd() - .5) * .18; sc.rotation.y = yaw0;
+        if (sc.userData.bento) sc.userData.bento.visible = true;
+        riders.push({ sc, x0, z0, yaw0, delay: i * .22, ph: rnd() * 9 }); }
+      anim.waitBox = wg;
+      // 待轉區接紅綠燈：紅燈一批騎進來停好（吃便當/腳放下），綠燈整群起步兩段式左轉離開，不再卡死
+      anim.wait = { g: wg, riders, car: waitCar, carYaw: waitCar ? waitCar.rotation.y : 0,
+        axis: Math.abs(pt.tx) > Math.abs(pt.tz) ? 1 : 0, state: 'wait', t: 0 }; }
     // 人肉擋車：人站在汽車格裡，旁邊一台車等著
     const e2 = cand.length ? pick(cand) : null;
     if (e2) { const pt = edgePoint(e2, 16 + rnd() * Math.max(8, e2.L - 32), 5.9);
@@ -1594,6 +1719,47 @@ function updateWorld(dt, now) { if (!world) return; const { anim, KH, dummy, spa
       setTimeout(() => sfx.toneAt(990, 1.4, 'sine', .5, 660, ax + 120, az + 60, 30), 1500);
       setTimeout(() => sfx.toneAt(660, 1.4, 'sine', .5, 990, ax + 240, az + 120, 30), 3000);
       sfx.noiseAt(3.5, .35, 500, p.x - 500, p.z - 200, 90); } }                                  // 軍機呼嘯聲像
+  // 待轉區紅綠燈動畫：紅燈進場停等、綠燈整群起步左轉離開、下一紅燈新一批再進來
+  if (anim.wait) { const W8 = anim.wait;
+    const light = KH.light ? KH.light(W8.axis)
+      : ((now / 1000) % 30 < 13 ? 'g' : (now / 1000) % 30 < 15 ? 'y' : 'r');
+    W8.t += dt;
+    if (light === 'g' && W8.state !== 'go' && W8.state !== 'gone') { W8.state = 'go'; W8.t = 0; }
+    else if (light === 'r' && (W8.state === 'gone' || W8.state === 'go') && W8.t > 2.2) {
+      W8.state = 'arrive'; W8.t = 0;
+      for (const r of W8.riders) { r.sc.visible = true; }
+      if (W8.car) W8.car.visible = true; }
+    const easeOut = k => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
+    for (const r of W8.riders) { const sc = r.sc;
+      if (W8.state === 'arrive') { const k = easeOut((W8.t - r.delay) / 2.6);
+        sc.position.set(r.x0, 0, r.z0 - (1 - k) * 17); sc.rotation.y = r.yaw0 * k;
+        sc.rotation.z = Math.sin(now / 300 + r.ph) * .02 * k;
+        if (sc.userData.bento) sc.userData.bento.visible = k > .92;
+        if (k >= 1 && r === W8.riders[W8.riders.length - 1]) { W8.state = 'wait'; W8.t = 0; } }
+      else if (W8.state === 'wait') {                                          // 停等：怠速抖動/左右張望/吃便當
+        sc.position.set(r.x0, Math.abs(Math.sin(now / 130 + r.ph)) * .012, r.z0);
+        sc.rotation.y = r.yaw0 + Math.sin(now / 1400 + r.ph) * .07;
+        sc.rotation.z = Math.sin(now / 900 + r.ph) * .025; }
+      else if (W8.state === 'go') { const lt = Math.max(0, W8.t - r.delay);    // 綠燈起步：先直行再左轉彎出
+        const d = Math.min(1, lt / 3.4), acc = d * d * (3 - 2 * d);
+        const bx = r.x0 + acc * acc * 19, bz = r.z0 + acc * 15 - acc * acc * 4;
+        sc.position.set(bx, 0, bz);
+        sc.rotation.y = r.yaw0 + acc * 1.35;                                   // 轉向橫向道路
+        sc.rotation.z = -Math.sin(Math.min(1, acc * 1.4) * Math.PI) * .16;     // 壓車傾角
+        if (sc.userData.bento) sc.userData.bento.visible = false;
+        if (sc.userData.wheels) for (const w of sc.userData.wheels) w.rotation.x -= dt * (4 + acc * 22);
+        if (lt > 4.6) sc.visible = false; } }
+    if (W8.car) { const c = W8.car;
+      if (W8.state === 'arrive') { const k = easeOut(W8.t / 2.8);
+        c.position.set(0, 0, -(1 - k) * 16); c.rotation.y = W8.carYaw; }
+      else if (W8.state === 'wait') { c.position.set(0, Math.abs(Math.sin(now / 160)) * .008, 0); }
+      else if (W8.state === 'go') { const d = Math.min(1, Math.max(0, W8.t - .5) / 3.8), acc = d * d;
+        c.position.set(acc * 22, 0, acc * 13); c.rotation.y = W8.carYaw - acc * .9;
+        if (W8.t > 5) c.visible = false; } }
+    if (W8.state === 'go' && W8.t > 5.4) { W8.state = 'gone'; W8.t = 0; } }
+  // 機車海輪子轉動（速度感）
+  for (const a of anim.scooters) { if (a.g.userData.wheels && a.stopT <= 0 && !a.stolen)
+    for (const w of a.g.userData.wheels) w.rotation.x -= dt * a.speed * 2.6; }
   // 玩家周邊區塊重建（停車/待轉區/人肉擋車）
   const key = Math.round(p.x / 70) + ':' + Math.round(p.z / 70);
   if (key !== anim.chunkKey) { anim.chunkKey = key; world.rebuildChunk(p.x, p.z); }

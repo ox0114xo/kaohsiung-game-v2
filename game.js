@@ -3648,7 +3648,7 @@ function updateCamera(cam, dt) {
 let RENDERER, SCENE, CAMERA, COMPOSER = null, BLOOM = null, PR = 1, last = 0;
 // 增強層鉤子：暴露場景與玩家位置，讓 enh.js 把內容做進 3D 世界（非螢幕覆蓋）
 window.__KH = { scene: () => SCENE, LL, groundH, player: () => G.pcar || G.player, night: () => G.night, shake: v => { G.shake = Math.max(G.shake || 0, v); }, roadNear, ePt, edges: () => EDGES,
-  onFoot: () => G.state === 'play' && !G.pcar && !!G.player,
+  onFoot: () => G.state === 'play' && !G.pcar && !!G.player, light: axis => lightState(axis),
   explodeAt: (x, z, radius, dmg) => explodeArea(x, groundH(x, z), z, radius || 9, dmg || 140, null),
   spawnWreck: (tn, x, z, yaw) => { const v = spawnCar(tn, x, z, yaw); if (!v) return false;
     v.hp = 0; v.dead = true; v.exploded = true; v.burn = 22; v.wreckT = 50; v.driver = 'none'; v.keep = true;
