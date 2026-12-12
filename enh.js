@@ -827,14 +827,35 @@ function buildWorld() {
   }
   // ---------- 先進武器拾取：雷射槍/電漿砲散布地圖，發光浮空旋轉 ----------
   anim.pickups = [];
-  function weaponPickup(kind, px, pz) { const col = kind === 'plasma' ? 0xff3df0 : 0x2ef2ff;
+  const WPICK = { laser: ['雷射槍', 0x2ef2ff], plasma: ['電漿砲', 0xff3df0],
+    t65: ['T65步槍', 0xffd23f], t65k2: ['T65K2步槍', 0xffb020], t86: ['T86步槍', 0x7ac74f],
+    t91: ['T91步槍', 0x3a86ff], xt97: ['XT97步槍', 0x2ec4b6], t75p: ['T75手槍', 0xff8fab],
+    t75mg: ['T75班用機槍', 0xff5a5a], grenade: ['手榴彈', 0xa8e063] };
+  function weaponPickup(kind, px, pz) { const [label, col] = WPICK[kind] || WPICK.laser;
     const g = new T.Group(); g.position.set(px, gH(px, pz), pz); root.add(g);
     const gun = new T.Group(); gun.position.y = 1.15; g.add(gun);
-    B(gun, mat(0x2a3242, .35), .16, .24, 1.15, 0, 0, 0);                                        // 槍身
-    B(gun, mat(col, .25, col, 1.6), .09, .12, .55, 0, .03, .82);                                // 發光槍管
-    B(gun, mat(col, .25, col, 1.6), .2, .2, .3, 0, 0, .1);                                      // 能量核心
-    B(gun, M.dark, .13, .42, .2, 0, -.3, -.28).rotation.x = .25;                                 // 握把
-    B(gun, mat(col, .25, col, 1.2), .05, .2, .3, 0, .24, .05);                                  // 瞄準鰭
+    if (kind === 'grenade') { const ball = new T.Mesh(sphHi, mat(0x4c5a33, .55));
+      ball.scale.set(.42, .5, .42); gun.add(ball);
+      B(gun, M.grey, .16, .16, .16, 0, .32, 0);
+      const pin = new T.Mesh(new T.TorusGeometry(.14, .025, 6, 16), mat(col, .3, col, 1.2));
+      pin.position.set(.18, .42, 0); gun.add(pin); }
+    else if (kind === 't75p') { B(gun, mat(0x2a3242, .35), .15, .2, .62, 0, .08, .1);
+      B(gun, M.dark, .13, .44, .18, 0, -.22, -.16).rotation.x = .2;
+      B(gun, mat(col, .25, col, 1.4), .07, .08, .2, 0, .1, .48); }
+    else { const bull = kind === 't86' || kind === 'xt97', mg = kind === 't75mg';
+      B(gun, mat(0x2a3242, .35), .16, .24, mg ? 1.5 : 1.15, 0, 0, bull ? -.1 : 0);               // 槍身
+      B(gun, mat(0x3a4038, .6), .14, .2, .5, 0, -.02, bull ? -.62 : -.78);                        // 槍托
+      B(gun, M.dark, .07, .09, mg ? .7 : .5, 0, .04, mg ? 1.05 : .8);                             // 槍管
+      B(gun, mat(col, .25, col, 1.5), .18, .18, .26, 0, 0, bull ? -.25 : .12);                    // 發光標記
+      B(gun, M.dark, .13, .42, .2, 0, -.3, bull ? -.3 : -.28).rotation.x = .25;                   // 握把
+      B(gun, M.dark, .12, .4, .18, 0, -.32, bull ? -.42 : .18).rotation.x = -.15;                 // 彈匣
+      if (kind === 't65' || kind === 't65k2') B(gun, M.dark, .08, .18, .55, 0, .24, .05);         // 提把
+      if (kind === 't91' || kind === 'xt97') { B(gun, M.dark, .09, .1, .7, 0, .2, .1);
+        B(gun, mat(col, .3, col, 1), .12, .16, .3, 0, .3, .05); }                                 // 軌道+瞄具
+      if (mg) { B(gun, mat(0x3a4038, .6), .3, .34, .42, 0, -.3, .15);                             // 彈箱
+        B(gun, M.dark, .06, .5, .06, -.18, -.42, .85).rotation.z = .3;
+        B(gun, M.dark, .06, .5, .06, .18, -.42, .85).rotation.z = -.3; } }                       // 腳架
+    sign(g, label, '#0b1c26', '#ffffff', Math.min(2.6, .55 + label.length * .34), .52, 0, 2.35, 0); // 名稱標示
     const ring = new T.Mesh(new T.TorusGeometry(1.05, .07, 8, 36),
       new T.MeshBasicMaterial({ color: col, transparent: true, opacity: .9 }));
     ring.rotation.x = Math.PI / 2; ring.position.y = .12; g.add(ring);                          // 地面光圈
@@ -847,10 +868,11 @@ function buildWorld() {
   { const spots = [[P.station, 14, 6], [P.formosa, 8, 8], [P.liuhe, -10, 12], [P.pier2, 18, -4],
       [P.arena, 20, 18], [P.ruifeng, 6, -12], [P.tower85, 12, 10], [P.love, -8, 6],
       [P.stadium, 16, 14], [P.tsmc, 10, 10], [P.asia, 12, -8], [P.dragon, 8, 8]];
-    spots.forEach(([p, dx, dz], i) => weaponPickup(i % 3 === 2 ? 'plasma' : 'laser', p.x + dx, p.z + dz));
-    for (let i = 0; i < 10; i++) { const e = pick(edges);                                        // 路邊隨機散布
+    const kinds = ['laser', 't65k2', 't91', 'grenade', 't75mg', 't65', 'plasma', 't86', 'xt97', 't75p', 't91', 'grenade'];
+    spots.forEach(([p, dx, dz], i) => weaponPickup(kinds[i % kinds.length], p.x + dx, p.z + dz));
+    for (let i = 0; i < 14; i++) { const e = pick(edges);                                        // 路邊隨機散布
       const pt = edgePoint(e, 15 + rnd() * Math.max(20, e.L - 30), (rnd() < .5 ? -1 : 1) * 6.8);
-      weaponPickup(i % 4 === 3 ? 'plasma' : 'laser', pt.x, pt.z); } }
+      weaponPickup(kinds[Math.floor(rnd() * kinds.length)], pt.x, pt.z); } }
   world = { root, anim, spawnAgent, rebuildChunk, edgePoint, KH, T, dummy };
   return true;
 }

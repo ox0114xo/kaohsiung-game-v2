@@ -5493,8 +5493,20 @@ WEAPONS.push(
   { id: 'rpg', name: '火箭筒', range: 90, cone: 0.3, cd: 1.5, dur: 0.6, hitAt: 0.08, dmg: 100, pose: 'taser', rpg: true },
   { id: 'laser', name: '雷射槍', range: 85, cone: 0.26, cd: 0.16, dur: 0.18, hitAt: 0.03, dmg: 70, pose: 'taser', gun: true, laser: 0x2ef2ff },
   { id: 'plasma', name: '電漿砲', range: 75, cone: 0.3, cd: 0.42, dur: 0.34, hitAt: 0.05, dmg: 100, pose: 'taser', gun: true, laser: 0xff3df0 },
+  // 台灣國造武器（路上拾取）
+  { id: 't65', name: 'T65步槍', range: 72, cone: 0.25, cd: 0.13, dur: 0.14, hitAt: 0.02, dmg: 38, pose: 'taser', gun: true, auto: true },
+  { id: 't65k2', name: 'T65K2步槍', range: 74, cone: 0.23, cd: 0.11, dur: 0.12, hitAt: 0.02, dmg: 40, pose: 'taser', gun: true, auto: true },
+  { id: 't86', name: 'T86步槍', range: 70, cone: 0.24, cd: 0.12, dur: 0.13, hitAt: 0.02, dmg: 39, pose: 'taser', gun: true, auto: true },
+  { id: 't91', name: 'T91步槍', range: 76, cone: 0.21, cd: 0.1, dur: 0.11, hitAt: 0.02, dmg: 42, pose: 'taser', gun: true, auto: true },
+  { id: 'xt97', name: 'XT97步槍', range: 73, cone: 0.22, cd: 0.1, dur: 0.11, hitAt: 0.02, dmg: 41, pose: 'taser', gun: true, auto: true },
+  { id: 't75p', name: 'T75手槍', range: 48, cone: 0.3, cd: 0.28, dur: 0.26, hitAt: 0.04, dmg: 52, pose: 'taser', gun: true },
+  { id: 't75mg', name: 'T75班用機槍', range: 80, cone: 0.3, cd: 0.07, dur: 0.09, hitAt: 0.015, dmg: 34, pose: 'taser', gun: true, auto: true },
+  { id: 'grenade', name: '手榴彈', range: 34, cone: 0.4, cd: 0.9, dur: 0.55, hitAt: 0.22, dmg: 100, pose: 'taser', gun: true, grenade: true },
 );
-Object.assign(HOLD_TF, { knife: { p: [0.075, 0.0, 0.035], r: [0, 0, 0] }, pistol: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] }, rifle: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] }, rpg: { p: [0.08, 0.0, 0.03], r: [0, 0, 0] }, laser: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] }, plasma: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] } });
+Object.assign(HOLD_TF, { knife: { p: [0.075, 0.0, 0.035], r: [0, 0, 0] }, pistol: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] }, rifle: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] }, rpg: { p: [0.08, 0.0, 0.03], r: [0, 0, 0] }, laser: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] }, plasma: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] },
+  t65: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] }, t65k2: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] }, t86: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] },
+  t91: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] }, xt97: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] }, t75p: { p: [0.08, -0.01, 0.03], r: [0, 0, 0] },
+  t75mg: { p: [0.08, -0.02, 0.03], r: [0, 0, 0] }, grenade: { p: [0.08, 0.0, 0.03], r: [0, 0, 0] } });
 function buildGuns(scene) {
   const g = CB.geo, dark = hexRGB('#1b1c1f'), steel = hexRGB('#b9c0c7'), wood = hexRGB('#6a4428'), olive = hexRGB('#4c5a33');
   const kn = new GB(); kn.box(-0.012, -0.05, -0.012, 0.012, 0.06, 0.012, { c: dark }); kn.box(-0.004, 0.06, -0.025, 0.004, 0.36, 0.03, { c: steel }); g.knife = kn.geo();
@@ -5509,6 +5521,40 @@ function buildGuns(scene) {
     lz.box(-0.01, 0.055, 0.02, 0.01, 0.1, 0.1, { c: hexRGB(glow), f: 's' });                    // 瞄準鰭
     return lz.geo(); };
   g.laser = mkLaser('#2ef2ff'); g.plasma = mkLaser('#ff3df0');
+  // 國造武器外觀區分：提把/槍托/彈匣/槍管長度/犢牛式/腳架
+  const mkRifle = o => { const r = new GB(), body = hexRGB(o.body || '#23262b'), furn = hexRGB(o.furn || '#3a3f36');
+    r.box(-0.022, -0.1, -0.02, 0.022, 0.02, 0.04, { c: dark });                                  // 握把
+    r.box(-0.026, -0.005, o.bull ? -0.3 : -0.08, 0.026, 0.06, o.bull ? 0.22 : 0.3, { c: body }); // 槍身
+    if (!o.bull) r.box(-0.02, -0.015, -0.42, 0.02, 0.045, -0.08, { c: furn });                    // 槍托
+    else r.box(-0.024, -0.03, -0.42, 0.024, 0.07, -0.3, { c: furn });                            // 犢牛式後托
+    r.box(-0.009, 0.012, o.bull ? 0.22 : 0.3, 0.009, 0.038, o.barrel || 0.58, { c: dark });      // 槍管
+    r.box(-0.02, -0.02, 0.3, 0.02, 0.055, 0.42, { c: furn });                                    // 護木
+    r.box(-0.016, -0.17, o.bull ? -0.16 : 0.06, 0.016, -0.01, o.bull ? -0.06 : 0.16, { c: dark }); // 彈匣
+    if (o.handle) r.box(-0.012, 0.06, -0.04, 0.012, 0.115, 0.24, { c: body });                   // 提把（T65/T65K2）
+    if (o.rail) r.box(-0.014, 0.06, -0.02, 0.014, 0.085, 0.3, { c: dark });                      // 戰術軌道（T91/XT97）
+    if (o.scope) r.box(-0.018, 0.085, 0.02, 0.018, 0.13, 0.18, { c: dark });                     // 瞄具
+    if (o.bipod) { r.box(-0.05, -0.24, 0.42, -0.03, -0.02, 0.46, { c: dark });
+      r.box(0.03, -0.24, 0.42, 0.05, -0.02, 0.46, { c: dark });
+      r.box(-0.045, -0.16, 0.02, 0.045, -0.01, 0.2, { c: furn }); }                              // 腳架+彈箱（T75機槍）
+    return r.geo(); };
+  g.t65 = mkRifle({ handle: true, furn: '#4a4232', barrel: 0.6 });
+  g.t65k2 = mkRifle({ handle: true, furn: '#333a2e', barrel: 0.57 });
+  g.t86 = mkRifle({ bull: true, furn: '#2e3438', barrel: 0.52 });
+  g.t91 = mkRifle({ rail: true, scope: true, furn: '#20242a', barrel: 0.55 });
+  g.xt97 = mkRifle({ bull: true, rail: true, scope: true, furn: '#3d4438', barrel: 0.5 });
+  g.t75mg = mkRifle({ bipod: true, furn: '#2c3324', barrel: 0.72 });
+  const tp = new GB(); tp.box(-0.017, -0.1, -0.02, 0.017, 0.02, 0.035, { c: dark });
+  tp.box(-0.019, 0.0, -0.025, 0.019, 0.045, 0.21, { c: hexRGB('#2b2f36') });
+  tp.box(-0.008, 0.045, 0.17, 0.008, 0.07, 0.2, { c: dark }); g.t75p = tp.geo();                  // T75手槍
+  const gr = new GB(); gr.box(-0.045, -0.05, -0.045, 0.045, 0.06, 0.045, { c: hexRGB('#4c5a33') });
+  gr.box(-0.02, 0.06, -0.02, 0.02, 0.1, 0.02, { c: steel });
+  gr.box(-0.008, 0.08, -0.07, 0.008, 0.13, -0.02, { c: steel }); g.grenade = gr.geo();            // 手榴彈+拉環
+  // 手榴彈投擲物池
+  GUN.grenades = [];
+  for (let k = 0; k < 5; k++) { const m = new T.Mesh(new T.SphereGeometry(0.09, 10, 8),
+    new T.MeshStandardMaterial({ color: 0x4c5a33, roughness: 0.6 }));
+    m.visible = false; m.frustumCulled = false; scene.add(m);
+    GUN.grenades.push({ m, on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0 }); }
   // 雷射光束池（圓柱光束+外層光暈）
   GUN.beams = [];
   for (let k = 0; k < 6; k++) { const grp = new T.Group();
@@ -5537,6 +5583,15 @@ function fireGun(h, a) {
   const w = a.w, src = handPos(h, _hp).clone(), yaw = a.tgt ? Math.atan2(a.tgt.x - h.x, a.tgt.z - h.z) : CAM.yaw;
   const dx = Math.sin(yaw), dz = Math.cos(yaw);
   if (w.rpg) { launchRocket(src, dx, dz, h); SFX.gun(true); G.shake = Math.max(G.shake || 0, 0.3); return; }
+  if (w.grenade) { const gr = (GUN.grenades || []).find(o => !o.on) || (GUN.grenades || [])[0];
+    if (gr) { const tgt = a.tgt && a.tgt.active ? a.tgt : null;
+      const dist = tgt ? clamp(Math.hypot(tgt.x - h.x, tgt.z - h.z), 6, 32) : 17;
+      Object.assign(gr, { on: true, x: src.x, y: src.y + 0.3, z: src.z,
+        vx: dx * dist * 0.82, vy: 6.5 + dist * 0.16, vz: dz * dist * 0.82, t: 0 });
+      gr.m.visible = true; gr.m.position.set(gr.x, gr.y, gr.z); }
+    if (SFX.on) SFX.tone('sine', 700, 1400, 0.16, 0.1);                                          // 拉環投擲聲
+    if (CB.atkCD <= 0) { addWanted(1, '當街丟手榴彈'); CB.atkCD = 10; }
+    return; }
   if (w.laser) {                                                                                 // 雷射/電漿：光束+粒子，不血腥擊倒
     if (SFX.on) { SFX.tone('sawtooth', w.id === 'plasma' ? 520 : 1500, 180, 0.22, 0.22);
       SFX.tone('sine', w.id === 'plasma' ? 240 : 880, 90, 0.18, 0.16); }
@@ -5606,6 +5661,14 @@ function updateGuns(dt) {
     if (!hit) for (const h of HUM.list) if (h.active && !h.isPlayer && Math.hypot(h.x - r.x, h.z - r.z) < 0.8) { hit = true; break; }
     if (hit) { r.on = false; r.m.visible = false; explode(r.x, Math.max(groundH(r.x, r.z), r.y - 1), r.z); }
   }
+  for (const gr of GUN.grenades || []) { if (!gr.on) continue; gr.t += dt;
+    gr.vy -= 17 * dt; gr.x += gr.vx * dt; gr.y += gr.vy * dt; gr.z += gr.vz * dt;
+    gr.m.position.set(gr.x, gr.y, gr.z); gr.m.rotation.x += dt * 9; gr.m.rotation.z += dt * 7;
+    const gy = groundH(gr.x, gr.z);
+    if (gr.y <= gy + 0.12 && gr.vy < 0) { if (Math.abs(gr.vy) > 3.2 && gr.t < 1.1) {              // 彈跳一次
+        gr.y = gy + 0.12; gr.vy = -gr.vy * 0.38; gr.vx *= 0.55; gr.vz *= 0.55; }
+      else { gr.on = false; gr.m.visible = false; explode(gr.x, gy, gr.z); } }
+    else if (gr.t > 2.6) { gr.on = false; gr.m.visible = false; explode(gr.x, Math.max(gy, gr.y - 1), gr.z); } }
   for (const v of VEH.ACT) if (v.burn > 0) { v.burn -= dt; if (G.frame % 2 === 0) FX.dmgSmoke(v.x, v.y + 1.3, v.z, true); if (G.frame % 4 === 0) FX.sparks(v.x, v.y + 1, v.z, 2); }
   manageCops(dt);
 }
