@@ -17,24 +17,27 @@ const cv = document.createElement('canvas'); cv.id = 'enhFx';
 cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3';
 document.body.appendChild(cv); const x2 = cv.getContext('2d');
 let W, H; function rs() { W = cv.width = innerWidth; H = cv.height = innerHeight; } rs(); addEventListener('resize', rs);
-const gl = $('gl'); let grade = 1;
+const gl = $('gl'); let grade = 0; // 預設不套 CSS 濾鏡（會拖效能又不銳利），G 鍵仍可切
 const grades = ['none', 'contrast(1.12) saturate(1.25) hue-rotate(-4deg)', 'contrast(1.2) saturate(1.45) brightness(1.05)', 'contrast(1.05) saturate(.85) sepia(.25)'];
 function applyGrade() { if (gl) gl.style.filter = grades[grade]; }
 const gear = document.createElement('button'); gear.textContent = '⚙';
-gear.style.cssText = 'position:fixed;right:calc(12px + env(safe-area-inset-right,0px));top:calc(64px + env(safe-area-inset-top,0px));z-index:6;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(8,19,27,.66);color:#fff4e6;font-size:19px';
+gear.style.cssText = 'position:fixed;right:calc(10px + env(safe-area-inset-right,0px));top:calc(64px + env(safe-area-inset-top,0px));z-index:6;width:36px;height:36px;min-height:36px;min-width:36px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(8,19,27,.66);color:#fff4e6;font-size:19px';
 document.body.appendChild(gear);
 const panel = document.createElement('div');
-panel.style.cssText = 'position:fixed;right:calc(12px + env(safe-area-inset-right,0px));top:calc(110px + env(safe-area-inset-top,0px));z-index:6;display:none;flex-direction:column;gap:6px';
+panel.style.cssText = 'position:fixed;right:calc(10px + env(safe-area-inset-right,0px));top:calc(106px + env(safe-area-inset-top,0px));z-index:6;display:none;flex-direction:column;gap:5px;width:132px';
 document.body.appendChild(panel);
-gear.onclick = () => { panel.style.display = panel.style.display === 'flex' ? 'none' : 'flex'; };
+let panelT = 0; function closePanel() { panel.style.display = 'none'; clearTimeout(panelT); }
+gear.onclick = () => { const open = panel.style.display !== 'flex'; panel.style.display = open ? 'flex' : 'none';
+  clearTimeout(panelT); if (open) panelT = setTimeout(closePanel, 5000); }; // 開了不選 5 秒自動收合，不擋畫面
 function mkBtn(t) { const b = document.createElement('button'); b.textContent = t;
-  b.style.cssText = 'padding:8px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(8,19,27,.78);color:#fff4e6;font:700 14px sans-serif;text-align:left';
+  b.style.cssText = 'width:100%;min-height:34px;padding:6px 10px;margin:0;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(8,19,27,.82);color:#fff4e6;font:700 13px sans-serif;text-align:left';
   panel.appendChild(b); return b; }
 let rain = false, storm = false;
-const bRain = mkBtn('🌧 雨天'), bBoom = mkBtn('💥 爆炸'), bSlow = mkBtn('🐌 慢動作'), bGrade = mkBtn('🎬 色調'), bBoost = mkBtn('🚀 加速');
+// 只留有意義的兩項：天氣、畫質。爆炸/慢動作/色調/加速按鈕移除（鍵盤 B/T/G/Shift 仍可用）
+const bRain = mkBtn('🌧 雨天'), bQual = mkBtn('🎨 畫質：自動');
 const credits = document.createElement('div');
 credits.textContent = '人物素材：Microsoft Rocketbox（MIT）＋程序生成台灣臉孔；詳見 CREDITS.md';
-credits.style.cssText = 'max-width:210px;padding:7px 10px;border-radius:12px;background:rgba(8,19,27,.78);color:#cfe3ee;font:600 11px/1.5 sans-serif';
+credits.style.cssText = 'padding:5px 8px;border-radius:10px;background:rgba(8,19,27,.72);color:#cfe3ee;font:600 10px/1.4 sans-serif';
 panel.appendChild(credits);
 const mission = document.createElement('div');
 mission.style.cssText = 'position:fixed;left:50%;bottom:calc(148px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:4;padding:5px 14px;border-radius:999px;background:rgba(8,19,27,.62);border:1px solid rgba(255,255,255,.14);color:#ffe2b3;font:700 13px sans-serif;pointer-events:none;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis';
@@ -107,19 +110,23 @@ function explode() { const cx = W * (.35 + Math.random() * .3), cy = H * (.42 + 
   burst(cx, cy, 90, ['#ffd23f', '#ff7b39', '#ff4f4f', '#fff3c4'], 520, 1.1, 5, 500);
   burst(cx, cy, 40, ['rgba(90,90,100,.8)', 'rgba(60,60,70,.8)'], 160, 2.2, 14, -60);
   shakePx = 14; flash = .55; sfx.boom(); if (window.__KH) __KH.shake(.8); }
-bBoom.onclick = explode;
-bSlow.onclick = () => { slowUntil = performance.now() + 2600; sfx.whoosh(); };
-bBoost.onclick = () => { boostUntil = performance.now() + 3200; sfx.whoosh(); sfx.tone(220, 1.1, 'sawtooth', .06, 880);
+const doBoom = explode;
+const doSlow = () => { slowUntil = performance.now() + 2600; sfx.whoosh(); };
+const doBoost = () => { boostUntil = performance.now() + 3200; sfx.whoosh(); sfx.tone(220, 1.1, 'sawtooth', .06, 880);
   for (const k of ['ArrowUp', 'w']) dispatchEvent(new KeyboardEvent('keydown', { key: k }));
   setTimeout(() => { for (const k of ['ArrowUp', 'w']) dispatchEvent(new KeyboardEvent('keyup', { key: k })); }, 3000); };
-bGrade.onclick = () => { grade = (grade + 1) % grades.length; applyGrade(); };
+const doGrade = () => { grade = (grade + 1) % grades.length; applyGrade(); };
+const qualCycle = [['auto', '自動'], ['high', '高'], ['mid', '中'], ['low', '低']]; let qualI = 0;
+bQual.onclick = () => { qualI = (qualI + 1) % qualCycle.length; const [v, nm] = qualCycle[qualI];
+  const btn = document.querySelector('.seg[data-set="q"] button[data-v="' + v + '"]');
+  if (btn) btn.click(); bQual.textContent = '🎨 畫質：' + nm; toast('畫質：' + nm); closePanel(); };
 bRain.onclick = () => { rain = !rain; storm = rain && Math.random() < .7;
   bRain.textContent = rain ? (storm ? '⛈ 暴雨' : '☀️ 晴天') : '🌧 雨天';
   if (rain) sfx.rainStart(); else sfx.rainStop(); };
 addEventListener('keydown', e => { const k = e.key.toLowerCase();
   if (k === 'r') bRain.onclick(); else if (k === 'b') explode();
-  else if (k === 't') bSlow.onclick(); else if (k === 'g') bGrade.onclick();
-  else if (e.key === 'Shift') bBoost.onclick(); });
+  else if (k === 't') doSlow(); else if (k === 'g') doGrade();
+  else if (e.key === 'Shift') doBoost(); });
 function spd() { const e = $('spd'); const n = e ? parseFloat(e.textContent) : 0; return isNaN(n) ? 0 : n; }
 function street() { const e = $('stZh'); return e ? e.textContent : ''; }
 // ---------- 任務（四種輪替，只留一條小列） ----------
@@ -165,13 +172,13 @@ function buildWorld() {
     const m = o.material; if (m && !m.userData.polished) { m.userData.polished = true;
       if (m.normalScale) m.normalScale.set(1.25, 1.25);
       m.envMapIntensity = 1.15;
-      for (const tx of [m.map, m.normalMap]) if (tx) { tx.anisotropy = 8; tx.needsUpdate = true; } } }
+      for (const tx of [m.map, m.normalMap]) if (tx) { tx.anisotropy = 16; tx.needsUpdate = true; } } }
     // 寫實材質光影：全場景材質環境反射/貼圖各向異性/陰影接收
     if (o.isMesh && o.material && o.material.isMeshStandardMaterial && !o.material.userData.real) {
       o.material.userData.real = true;
       if (o.material.envMapIntensity == null || o.material.envMapIntensity === 1)
         o.material.envMapIntensity = 1.05;
-      if (o.material.map) { o.material.map.anisotropy = 8; }
+      if (o.material.map) { o.material.map.anisotropy = 16; }
       o.receiveShadow = true; } });
   const MAT = {};
   const mat = (c, rough, emissive, ei) => new T.MeshStandardMaterial({ color: c, roughness: rough == null ? .85 : rough, metalness: .05,

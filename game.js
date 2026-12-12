@@ -27,9 +27,9 @@ const IS_TEST = /[?&#]test/.test(location.href);
 
 // 畫質預設：pr 最大渲染倍率、shadow 陰影貼圖（0=關）、bloom 泛光、traffic/peds 車流/行人、far 可視距離、tex 立面貼圖解析度
 const QUALITY = {
-  low:  { name: '低', pr: 0.9,  shadow: 0,    bloom: false, traffic: 10, peds: 14, far: 560, tex: 512,  phys: false },
-  mid:  { name: '中', pr: 1.35, shadow: 1024, bloom: false, traffic: 16, peds: 22, far: 760, tex: 512,  phys: true },
-  high: { name: '高', pr: 2.0,  shadow: 2048, bloom: true,  traffic: 24, peds: 32, far: 980, tex: 1024, phys: true },
+  low:  { name: '低', pr: 1.0,  shadow: 0,    bloom: false, traffic: 10, peds: 14, far: 560, tex: 512,  phys: false, msaa: 0, aniso: 4 },
+  mid:  { name: '中', pr: 1.75, shadow: 1024, bloom: false, traffic: 16, peds: 22, far: 760, tex: 1024, phys: true,  msaa: 2, aniso: 8 },
+  high: { name: '高', pr: 3.0,  shadow: 2048, bloom: true,  traffic: 24, peds: 32, far: 980, tex: 2048, phys: true,  msaa: 4, aniso: 16 },
 };
 
 // 全域狀態
@@ -2283,7 +2283,7 @@ async function fetchBin(url) {
 async function loadBlobTex(url, srgb, pre) {
   const u = URL.createObjectURL(new Blob([await fetchAB(url)], { type: 'image/webp' }));
   return new Promise((res, rej) => new T.TextureLoader().load(u, t => {
-    URL.revokeObjectURL(u); if (srgb) t.colorSpace = T.SRGBColorSpace; t.premultiplyAlpha = !!pre; t.anisotropy = Math.min(4, G.aniso); res(t);
+    URL.revokeObjectURL(u); if (srgb) t.colorSpace = T.SRGBColorSpace; t.premultiplyAlpha = !!pre; t.anisotropy = G.aniso; res(t);
   }, undefined, () => { URL.revokeObjectURL(u); rej(new Error('貼圖解碼失敗 ' + url)); }));
 }
 // 一個材質畫全身：圖集左下是頭髮（alpha 鏤空，預乘 alpha 載入避免黑邊），法線圖 B 通道是光澤度
@@ -3675,7 +3675,8 @@ const _focusTitle = { x: LOVE.x - 150, z: LOVE.z - 100 };
 function resolveQuality(name) {
   if (name !== 'auto') return QUALITY[name] || QUALITY.mid;
   const small = Math.min(screen.width, screen.height) < 360;
-  return IS_TOUCH ? (small ? QUALITY.low : QUALITY.mid) : QUALITY.high;
+  const strong = (navigator.hardwareConcurrency || 0) >= 8 && (navigator.deviceMemory || 0) >= 8;
+  return IS_TOUCH ? (small ? QUALITY.low : (strong ? QUALITY.high : QUALITY.mid)) : QUALITY.high;
 }
 function setLoading(p, msg) { $('lbar').style.width = Math.round(p * 100) + '%'; if (msg) $('lmsg').textContent = msg; }
 async function boot(hot) {
@@ -3685,11 +3686,11 @@ async function boot(hot) {
   G.qualityName = s.quality || 'auto'; G.timeMode = s.timeMode || 'cycle'; G.sound = s.sound !== false; G.radio = s.radio !== false; G.done = s.done || 0;
   if (typeof s.time === 'number') G.time = s.time;
   G.Q = resolveQuality(G.qualityName);
-  try { RENDERER = new T.WebGLRenderer({ canvas: $('gl'), antialias: !IS_TOUCH, powerPreference: 'high-performance', stencil: false }); }
+  try { RENDERER = new T.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance', stencil: false }); }
   catch (e) { setLoading(0, '這台裝置不支援 WebGL 2，無法執行'); return; }
   RENDERER.toneMapping = T.ACESFilmicToneMapping; RENDERER.toneMappingExposure = 0.6;
   RENDERER.shadowMap.enabled = G.Q.shadow > 0; RENDERER.shadowMap.type = T.PCFShadowMap;
-  G.aniso = Math.min(IS_TOUCH ? 4 : 8, RENDERER.capabilities.getMaxAnisotropy());
+  G.aniso = Math.min(G.Q.aniso || 8, RENDERER.capabilities.getMaxAnisotropy());
   SCENE = new T.Scene();
   CAMERA = new T.PerspectiveCamera(52, innerWidth / innerHeight, 0.15, G.Q.far * 1.15 + 60);
   PR = Math.min(window.devicePixelRatio || 1, G.Q.pr);
@@ -3719,7 +3720,7 @@ async function boot(hot) {
 function setupPost() {
   if (COMPOSER) { COMPOSER.dispose && COMPOSER.dispose(); COMPOSER = null; BLOOM = null; }
   if (!G.Q.bloom) return;
-  COMPOSER = new T.EffectComposer(RENDERER);
+  COMPOSER = new T.EffectComposer(RENDERER, new T.WebGLRenderTarget(innerWidth, innerHeight, { samples: G.Q.msaa || 0, type: T.HalfFloatType }));
   COMPOSER.addPass(new T.RenderPass(SCENE, CAMERA));
   BLOOM = new T.UnrealBloomPass(new T.Vector2(innerWidth / 2, innerHeight / 2), 0.5, 0.55, 1.2);
   COMPOSER.addPass(BLOOM); COMPOSER.addPass(new T.OutputPass());
@@ -3738,10 +3739,13 @@ function render() {
 }
 let fpsAcc = 0, fpsN = 0, prT = 0;
 function adaptRes(fps) {
+  // 只在真的卡（<26fps）才降解析度，且有下限保清晰；26fps 以上寧可保畫質。
+  // 舊版 fps<40 就一路降到 0.6 倍，是「畫質調最高還是像素差」的主因。
   const max = Math.min(window.devicePixelRatio || 1, G.Q.pr);
+  const floor = Math.min(max, G.Q.pr >= 3 ? 1.5 : G.Q.pr >= 1.75 ? 1.15 : 0.8);
   let n = PR;
-  if (fps < 40 && PR > 0.6) n = Math.max(0.6, PR - 0.15);
-  else if (fps > 57 && PR < max) n = Math.min(max, PR + 0.1);
+  if (fps < 26 && PR > floor) n = Math.max(floor, PR - 0.12);
+  else if (fps > 50 && PR < max) n = Math.min(max, PR + 0.15);
   if (Math.abs(n - PR) > 0.01) { PR = n; onResize(); }
 }
 function loop(now) {
@@ -3796,6 +3800,7 @@ function syncMenu() {
 }
 function applyQuality(nq) {
   const old = G.Q; G.Q = nq;
+  G.aniso = Math.min(nq.aniso || 8, RENDERER.capabilities.getMaxAnisotropy());
   PR = Math.min(window.devicePixelRatio || 1, nq.pr);
   if ((old.shadow > 0) !== (nq.shadow > 0) || old.shadow !== nq.shadow) {
     RENDERER.shadowMap.enabled = nq.shadow > 0; SKY.sun.castShadow = nq.shadow > 0;
@@ -4933,7 +4938,7 @@ async function loadStalls() {
     const bb = geo.boundingBox, h = bb.max.y - bb.min.y || 1;
     geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); geo.scale(1 / h, 1 / h, 1 / h);
     if (!geo.attributes.normal) geo.computeVertexNormals();
-    const map = mesh.material.map; if (map) { map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4; }
+    const map = mesh.material.map; if (map) { map.colorSpace = T.SRGBColorSpace; map.anisotropy = G.aniso || 8; }
     const mat = new T.MeshStandardMaterial({ map, roughness: 0.85, metalness: 0, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0, side: T.DoubleSide });
     MKT.mats.push(mat); return { geo, mat };
   };
