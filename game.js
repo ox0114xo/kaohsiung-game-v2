@@ -1863,7 +1863,7 @@ class Vehicle {
     this.pitch = 0; this.roll = 0; this.spin = 0; this.hp = 100; this.dead = false; this.sink = 0; this.smokeT = 0;
     this.driver = 'none'; this.ai = null; Object.assign(this.inp, { thr: 0, brk: 0, steer: 0, hb: false, rev: false });
     this.skid = 0; this.rpm = 0; this.gear = 1; this.hitT = 0; this.honkT = 0; this.surf = 0; this.brakeOn = false;
-    this.siren = false; this.age = 0; this.keep = false; this.lastW = null; this.color = '#ffffff'; this.rider = null; this.gr = null; this.stolenFrom = false; this.stealLabel = null;
+    this.siren = false; this.age = 0; this.keep = false; this.lastW = null; this.color = '#ffffff'; this.rider = null; this.gr = null; this.stolenFrom = false; this.stealLabel = null; this.burn = 0; this.fire = 0; this.fuse = 0; this.wreckT = 0; this.exploded = false;
   }
   get speed() { return Math.hypot(this.vx, this.vz); }
 }
@@ -1991,14 +1991,14 @@ function stepCar(v, dt) {
   // 胎痕與輪胎煙
   if (v.skid > 0.25 && v.sink === 0 && surf !== 3) { FX.skidAt(v); if (G.frame % 2 === 0 && (v === G.pcar || Math.random() < 0.3)) { const sx = v.x - Math.sin(v.yaw) * t.wb * 0.5, sz = v.z - Math.cos(v.yaw) * t.wb * 0.5; surf === 2 ? FX.dust(sx, v.y, sz) : FX.smoke(sx, v.y + 0.25, sz, v.skid); } }
   else v.lastW = null;
-  if (v.hp < 40 && !v.sink && (v.smokeT -= dt) < 0) { v.smokeT = v.hp < 15 ? 0.06 : 0.18; FX.dmgSmoke(v.x + Math.sin(v.yaw) * t.L * 0.38, v.y + 1.0, v.z + Math.cos(v.yaw) * t.L * 0.38, v.hp < 15); }
+  if (v.hp < 62 && !v.sink && (v.smokeT -= dt) < 0) { v.smokeT = v.hp < 35 ? 0.05 : 0.16; FX.dmgSmoke(v.x + Math.sin(v.yaw) * t.L * 0.38, v.y + 1.0, v.z + Math.cos(v.yaw) * t.L * 0.38, v.hp < 35); }
   if (surf === 2 && Math.abs(vf) > 8 && G.frame % 3 === 0) FX.dust(v.x - fx * t.L * 0.5, v.y, v.z - fz * t.L * 0.5);
   if (wd > 0.2 && v.speed > 4 && G.frame % 2 === 0) FX.splash(v.x + fx * t.L * 0.5, WATER_Y, v.z + fz * t.L * 0.5);
 }
 function crashImpact(v, sp, x, z) {
   if (sp < 2.5 || G.t - v.hitT < 0.15) return;
   v.hitT = G.t;
-  const was = v.hp, dmg = (sp - 2.5) * 2.4 / v.t.mass * (v === G.pcar ? 0.45 : 1); v.hp = Math.max(0, v.hp - dmg);   // 玩家車比較耐撞
+  const was = v.hp, dmg = (sp - 2.5) * 2.4 / v.t.mass * (v === G.pcar ? 0.45 : 1); damageVehicle(v, dmg, 'crash');   // 玩家車比較耐撞
   if (v === G.pcar && was > 0 && v.hp <= 0) { toast('車子撞壞了！只能慢慢開，下車換一台吧'); G.shake = Math.max(G.shake, 0.6); }
   if (sp > 5) FX.sparks(x, v.y + 0.5, z, Math.min(24, sp * 1.5));
   const near = Math.hypot(x - CAMPOS.x, z - CAMPOS.z);
@@ -2745,6 +2745,7 @@ FX.smoke = (x, y, z, k = 1) => { for (let n = 0; n < 2; n++) emit(x + rnd(-0.4, 
 FX.dust = (x, y, z) => emit(x + rnd(-0.5, 0.5), y + 0.2, z + rnd(-0.5, 0.5), rnd(-1, 1), rnd(0.5, 1.4), rnd(-1, 1), rnd(0.9, 1.5), 0.6, 3.2, 0.86, 0.76, 0.6, 0.42, 1.6, -0.2);
 FX.sparks = (x, y, z, n = 12) => { for (let k = 0; k < n; k++) emit(x, y, z, rnd(-6, 6), rnd(1, 6), rnd(-6, 6), rnd(0.25, 0.55), 0.16, 0.05, 4, 2.4, 0.8, 1, 0.5, 9.8); };
 FX.splash = (x, y, z) => { for (let k = 0; k < 3; k++) emit(x + rnd(-0.8, 0.8), y + 0.1, z + rnd(-0.8, 0.8), rnd(-1.5, 1.5), rnd(2.5, 5), rnd(-1.5, 1.5), rnd(0.6, 1.0), 0.35, 1.3, 0.85, 0.92, 1, 0.65, 0.8, 9.8); };
+FX.fire = (x, y, z, k = 1) => { for (let n = 0; n < 3; n++) emit(x + rnd(-0.5, 0.5) * k, y + rnd(0, 0.4), z + rnd(-0.5, 0.5) * k, rnd(-0.8, 0.8), rnd(2.2, 4.2), rnd(-0.8, 0.8), rnd(0.35, 0.7), 0.85 * k, 0.15, 4.2, 1.7, 0.35, 0.85, 1.2, -2.5); };
 FX.dmgSmoke = (x, y, z, black) => emit(x + rnd(-0.2, 0.2), y, z + rnd(-0.2, 0.2), rnd(-0.3, 0.3), rnd(1.2, 2.2), rnd(-0.3, 0.3), rnd(1.6, 2.6), 0.5, 3.6, black ? 0.08 : 0.42, black ? 0.08 : 0.42, black ? 0.09 : 0.44, black ? 0.55 : 0.38, 0.6, -0.5);
 FX.water = (x, y, z) => { for (let k = 0; k < 30; k++) emit(x, y + 0.4, z, rnd(-3, 3), rnd(3, 8), rnd(-3, 3), rnd(0.6, 1.2), 0.25, 0.9, 0.82, 0.9, 1, 0.7, 0.4, 9.8); };
 FX.jet = (x, y, z) => { for (let k = 0; k < 3; k++) emit(x + rnd(-0.1, 0.1), y, z + rnd(-0.1, 0.1), rnd(-0.6, 0.6), rnd(9, 11.5), rnd(-0.6, 0.6), rnd(1.1, 1.5), 0.22, 0.85, 0.8, 0.9, 1, 0.6, 0.2, 9.8); };
@@ -3648,6 +3649,11 @@ let RENDERER, SCENE, CAMERA, COMPOSER = null, BLOOM = null, PR = 1, last = 0;
 // 增強層鉤子：暴露場景與玩家位置，讓 enh.js 把內容做進 3D 世界（非螢幕覆蓋）
 window.__KH = { scene: () => SCENE, LL, groundH, player: () => G.pcar || G.player, night: () => G.night, shake: v => { G.shake = Math.max(G.shake || 0, v); }, roadNear, ePt, edges: () => EDGES,
   onFoot: () => G.state === 'play' && !G.pcar && !!G.player,
+  explodeAt: (x, z, radius, dmg) => explodeArea(x, groundH(x, z), z, radius || 9, dmg || 140, null),
+  spawnWreck: (tn, x, z, yaw) => { const v = spawnCar(tn, x, z, yaw); if (!v) return false;
+    v.hp = 0; v.dead = true; v.exploded = true; v.burn = 22; v.wreckT = 50; v.driver = 'none'; v.keep = true;
+    VEH.im[tn].paint.setColorAt(v.idx, _c1.set('#151312')); VEH.im[tn].paint.instanceColor.needsUpdate = true;
+    return true; },
   steal: (tn, x, z, yaw, label, wantedN, line, spd0) => {   // 搶增強層載具：轉核心載具駕駛＋NPC 下車逃跑＋通緝
     if (G.state !== 'play' || G.pcar || !G.player) return false;
     const v = spawnCar(tn, x, z, yaw); if (!v) return false;
@@ -5682,12 +5688,14 @@ function fireGun(h, a) {
     FX.sparks(src.x + dx * 0.5, src.y, src.z + dz * 0.5, 6);
     let end = null;
     const t = a.tgt && a.tgt.active ? a.tgt : aimTarget(h, w);
-    if (t && Math.hypot(t.x - h.x, t.z - h.z) <= w.range) { end = [t.x, t.y + 1.2, t.z];
+    const v = rayCar(h.x, h.z, dx, dz, w.range);
+    const tD = t ? Math.hypot(t.x - h.x, t.z - h.z) : 1e9;
+    if (v && v._rayT < tD) { end = [v.x, v.y + 0.8, v.z]; damageVehicle(v, w.dmg * 0.85, 'gun');
+      FX.sparks(v.x, v.y + 0.8, v.z, 16); if (v.driver === 'police') addWanted(1, '對警車開槍'); }
+    else if (t && tD <= w.range) { end = [t.x, t.y + 1.2, t.z];
       damagePed(t, w.dmg, 'taser', h.x, h.z); FX.sparks(t.x, t.y + 1.2, t.z, 14); }
-    else { const v = rayCar(h.x, h.z, dx, dz, w.range);
-      if (v) { end = [v.x, v.y + 0.8, v.z]; v.hp = Math.max(0, v.hp - w.dmg * 0.5);
-        FX.sparks(v.x, v.y + 0.8, v.z, 16); if (v.driver === 'police') addWanted(1, '對警車開槍'); }
-      else end = [h.x + dx * w.range, src.y, h.z + dz * w.range]; }
+    else { const eh = window.__KHShootNear && window.__KHShootNear(h.x, h.z, dx, dz, w.range, w.dmg * 0.85);
+      end = eh || [h.x + dx * w.range, src.y, h.z + dz * w.range]; }
     const b = (GUN.beams || []).find(o => o.t <= 0) || (GUN.beams || [])[0];
     if (b) { const mx = (src.x + end[0]) / 2, my = (src.y + end[1]) / 2, mz = (src.z + end[2]) / 2;
       const len = Math.hypot(end[0] - src.x, end[1] - src.y, end[2] - src.z);
@@ -5701,35 +5709,94 @@ function fireGun(h, a) {
   SFX.gun(false); FX.sparks(src.x + dx * 0.4, src.y, src.z + dz * 0.4, 3);
   let end = null;
   const t = a.tgt && a.tgt.active ? a.tgt : aimTarget(h, w);
-  if (t && Math.hypot(t.x - h.x, t.z - h.z) <= w.range) { end = [t.x, t.y + 1.2, t.z]; damagePed(t, w.dmg, 'gun', h.x, h.z); }
-  else {
-    const v = rayCar(h.x, h.z, dx, dz, w.range);
-    if (v) { end = [v.x, v.y + 0.8, v.z]; v.hp = Math.max(0, v.hp - w.dmg * 0.35); FX.sparks(v.x, v.y + 0.8, v.z, 6); if (v.driver === 'police') addWanted(1, '對警車開槍'); }
-    else end = [h.x + dx * w.range, src.y, h.z + dz * w.range];
-  }
+  const v = rayCar(h.x, h.z, dx, dz, w.range);
+  const tD = t ? Math.hypot(t.x - h.x, t.z - h.z) : 1e9;
+  if (v && v._rayT < tD) { end = [v.x, v.y + 0.8, v.z]; damageVehicle(v, w.dmg * 0.6, 'gun');
+    FX.sparks(v.x, v.y + 0.8, v.z, 8); if (v.driver === 'police') addWanted(1, '對警車開槍'); }
+  else if (t && tD <= w.range) { end = [t.x, t.y + 1.2, t.z]; damagePed(t, w.dmg, 'gun', h.x, h.z); }
+  else { const eh = window.__KHShootNear && window.__KHShootNear(h.x, h.z, dx, dz, w.range, w.dmg * 0.6);
+    end = eh || [h.x + dx * w.range, src.y, h.z + dz * w.range]; }
   tracer(src.x, src.y, src.z, end[0], end[1], end[2]);
   if (CB.atkCD <= 0) { addWanted(1, '當街開槍'); CB.atkCD = 10; }
   panicAround(h.x, h.z, 45); incident(h.x, h.z, 'gun'); if (typeof crowdPanic === 'function') crowdPanic(h.x, h.z);
 }
-function rayCar(x, z, dx, dz, R) {
+function rayCar(x, z, dx, dz, R) {   // 射線 vs 車身 OBB（整台車都打得到）
   let best = null, bt = R;
-  for (const v of VEH.ACT) { if (v === G.pcar) continue; const ox = v.x - x, oz = v.z - z, t = ox * dx + oz * dz; if (t < 0 || t > bt) continue; const lat = Math.abs(ox * dz - oz * dx); if (lat < v.t.W * 0.6) { bt = t; best = v; } }
+  for (const v of VEH.ACT) { if (v === G.pcar || v.exploded) continue;
+    const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), rx = -fz, rz = fx;
+    const ox = x - v.x, oz = z - v.z;
+    const lox = ox * rx + oz * rz, loz = ox * fx + oz * fz, ldx = dx * rx + dz * rz, ldz = dx * fx + dz * fz;
+    let t0 = 0, t1 = bt, ok = true;
+    for (const [lo, ld, half] of [[lox, ldx, v.t.W / 2 + 0.25], [loz, ldz, v.t.L / 2 + 0.25]]) {
+      if (Math.abs(ld) < 1e-6) { if (Math.abs(lo) > half) { ok = false; break; } continue; }
+      let ta = (-half - lo) / ld, tb = (half - lo) / ld; if (ta > tb) [ta, tb] = [tb, ta];
+      t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) { ok = false; break; } }
+    if (ok && t0 < bt) { bt = t0; best = v; } }
+  if (best) best._rayT = bt;
   return best;
+}
+// ---------- 車輛血量：冒煙 → 起火 → 爆炸 → 殘骸（連鎖爆炸） ----------
+function ejectDriver(v, line) {
+  if (v.driver !== 'ai' && v.driver !== 'police' && v.driver !== 'granny') return;
+  const wasPolice = v.driver === 'police';
+  if (v.rider && !v.rider.isPlayer) dismount(v.rider);
+  const lx = Math.cos(v.yaw), lz = -Math.sin(v.yaw);
+  const npc = spawnHuman(v.x + lx * (v.t.W / 2 + 0.9), v.z + lz * (v.t.W / 2 + 0.9));
+  if (npc) { npc.ai = { mode: 'walk', b: nearestBlock(npc.x, npc.z), p: 0, dir: 1, spd: 1.4, off: 0 };
+    npc.ai.p = loopProject(npc.ai.b, npc.x, npc.z);
+    startFlee(npc, npc.x + lx * 36 + rnd(-10, 10), npc.z + lz * 36 + rnd(-10, 10), 8);
+    say(npc, line || (wasPolice ? '警車起火了！請求支援！' : '車子起火了！快跑！'), 3, true); }
+  v.driver = 'none'; v.ai = null; v.siren = false;
+}
+function damageVehicle(v, dmg, cause) {
+  if (!v || !v.active || v.exploded || v.sink > 0.4) return;
+  v.hp = Math.max(0, v.hp - dmg);
+  if (v.hp < 35 && !v.fire) { v.fire = 1;                       // 起火：持續扣血，駕駛棄車
+    if (v === G.pcar) toast('🔥 車子起火了！快下車！');
+    else ejectDriver(v); }
+  if (v.hp <= 0 && !v.fuse) v.fuse = v === G.pcar ? 2.6 : 0.55;   // 引信：玩家有時間逃
+}
+function explodeVehicle(v) {
+  if (v.exploded) return;
+  const wasPlayer = v === G.pcar;
+  if (wasPlayer) { exitCar(); hurtPlayer(35); }
+  else ejectDriver(v, '要爆炸了！');
+  v.exploded = true; v.dead = true; v.hp = 0; v.fire = 0; v.fuse = 0; v.burn = 24; v.wreckT = 55;
+  v.driver = 'none'; v.ai = null; v.siren = false; v.keep = true; v.parked = false;
+  VEH.im[v.tn].paint.setColorAt(v.idx, _c1.set('#151312')); VEH.im[v.tn].paint.instanceColor.needsUpdate = true;
+  v.vx += rnd(-3, 3); v.vz += rnd(-3, 3); v.yr += rnd(-1.6, 1.6);   // 被炸得打轉
+  explodeArea(v.x, v.y, v.z, 10, 150, v);
+  toast('💥 ' + v.t.name + '爆炸了！');
+}
+function explodeArea(x, y, z, radius, dmg, except) {
+  SFX.boom(); G.shake = Math.max(G.shake || 0, 1.0);
+  FX.sparks(x, y + 0.8, z, 42); FX.fire(x, y + 0.6, z, 2.2);
+  for (let k = 0; k < 10; k++) FX.smoke(x + rnd(-2.5, 2.5), y + 0.6, z + rnd(-2.5, 2.5), 1.6);
+  if (GUN.boom) { GUN.boom.position.set(x, y + 1.1, z); GUN.boom.visible = true; GUN.boomT = 0.45; }
+  for (const h of HUM.list) { if (!h.active || h.state === 'fall' || h.state === 'down') continue;
+    const d = Math.hypot(h.x - x, h.z - z); if (d > radius) continue;
+    if (h.isPlayer) { hurtPlayer(65 * (1 - d / radius)); continue; }
+    const ux = (h.x - x) / (d || 1), uz = (h.z - z) / (d || 1);
+    knockDown(h, { x: x - ux, z: z - uz, vx: ux * 18, vz: uz * 18, speed: 18 }); }
+  for (const v of [...VEH.ACT]) { if (v === except || v.exploded) continue;
+    const d = Math.hypot(v.x - x, v.z - z); if (d > radius + v.t.L / 2) continue;
+    const fall = Math.max(0, 1 - d / (radius + 2));
+    v.vx += (v.x - x) / (d || 1) * 8 * fall; v.vz += (v.z - z) / (d || 1) * 8 * fall;
+    damageVehicle(v, dmg * fall, 'boom');                          // 連鎖：鄰車起火/引信延遲爆炸
+    if (v.hp <= 0 && v.fuse) v.fuse = Math.max(v.fuse, 0.35 + d * 0.14);
+    if (v.driver === 'police') addWanted(1, '炸警車'); }
+  if (window.__KHExplodeNear) window.__KHExplodeNear(x, z, radius, dmg);
+  panicAround(x, z, 60); if (typeof crowdPanic === 'function') crowdPanic(x, z);
+  if (CRW.ready) for (const a of CRW.agents) { if (a.dead > 0) continue; const [ax, az] = agentXZ(a);
+    if (Math.hypot(ax - x, az - z) < 7) materialize(a, { x, z, vx: (ax - x) * 3, vz: (az - z) * 3, speed: 16 }); }
 }
 function launchRocket(src, dx, dz, owner) {
   const r = GUN.rk.find(o => !o.on) || GUN.rk[0];
   Object.assign(r, { on: true, x: src.x + dx * 0.8, y: src.y + 0.1, z: src.z + dz * 0.8, dx, dz, t: 0, owner }); r.m.visible = true; r.m.rotation.y = Math.atan2(dx, dz);
 }
-function explode(x, y, z) {
-  SFX.boom(); G.shake = Math.max(G.shake || 0, 1.0); FX.sparks(x, y + 0.5, z, 30); for (let k = 0; k < 8; k++) FX.smoke(x + rnd(-2, 2), y + 0.5, z + rnd(-2, 2), 1.5);
-  GUN.boom.position.set(x, y + 1, z); GUN.boom.visible = true; GUN.boomT = 0.45;
-  for (const h of HUM.list) { if (!h.active || h.state === 'fall' || h.state === 'down') continue; const d = Math.hypot(h.x - x, h.z - z); if (d > 9) continue;
-    if (h.isPlayer) { hurtPlayer(70 * (1 - d / 9)); continue; }
-    const ux = (h.x - x) / (d || 1), uz = (h.z - z) / (d || 1); knockDown(h, { x: x - ux, z: z - uz, vx: ux * 18, vz: uz * 18, speed: 18 }); }
-  for (const v of VEH.ACT) { const d = Math.hypot(v.x - x, v.z - z); if (d > 9) continue; v.hp = Math.max(0, v.hp - 140 * (1 - d / 10)); v.vx += (v.x - x) / (d || 1) * 9; v.vz += (v.z - z) / (d || 1) * 9; if (v.hp <= 0) { v.burn = 12; } if (v.driver === 'police') addWanted(1, '炸警車'); }
+function explode(x, y, z) {   // 玩家武器（火箭筒/手榴彈）造成的爆炸
+  explodeArea(x, y, z, 9.5, 160, null);
   if (CB.atkCD <= 0) { addWanted(2, '當街發射火箭筒'); CB.atkCD = 10; } else addWanted(1, '爆炸');
-  panicAround(x, z, 60); if (typeof crowdPanic === 'function') crowdPanic(x, z);
-  if (CRW.ready) for (const a of CRW.agents) { if (a.dead > 0) continue; const [ax, az] = agentXZ(a); if (Math.hypot(ax - x, az - z) < 7) materialize(a, { x, z, vx: (ax - x) * 3, vz: (az - z) * 3, speed: 16 }); }
 }
 function updateGuns(dt) {
   for (const t of GUN.tr) if (t.t > 0 && (t.t -= dt) <= 0) t.l.visible = false;
@@ -5753,7 +5820,18 @@ function updateGuns(dt) {
         gr.y = gy + 0.12; gr.vy = -gr.vy * 0.38; gr.vx *= 0.55; gr.vz *= 0.55; }
       else { gr.on = false; gr.m.visible = false; explode(gr.x, gy, gr.z); } }
     else if (gr.t > 2.6) { gr.on = false; gr.m.visible = false; explode(gr.x, Math.max(gy, gr.y - 1), gr.z); } }
-  for (const v of VEH.ACT) if (v.burn > 0) { v.burn -= dt; if (G.frame % 2 === 0) FX.dmgSmoke(v.x, v.y + 1.3, v.z, true); if (G.frame % 4 === 0) FX.sparks(v.x, v.y + 1, v.z, 2); }
+  for (const v of [...VEH.ACT]) {
+    if (v.fuse > 0) { v.fuse -= dt; if (G.frame % 2 === 0) FX.fire(v.x, v.y + 0.7, v.z, 1.4);
+      if (v.fuse <= 0) explodeVehicle(v); continue; }
+    if (v.fire) { v.hp = Math.max(0, v.hp - 7 * dt);               // 燒到爆炸
+      if (G.frame % 2 === 0) { FX.fire(v.x + Math.sin(v.yaw) * v.t.L * 0.3, v.y + 0.7, v.z + Math.cos(v.yaw) * v.t.L * 0.3, 1.1);
+        FX.dmgSmoke(v.x, v.y + 1.4, v.z, true); }
+      if (v.hp <= 0 && !v.fuse) v.fuse = v === G.pcar ? 2.6 : 0.5; }
+    if (v.burn > 0) { v.burn -= dt;                                 // 殘骸燃燒/冒煙
+      if (G.frame % 2 === 0) { FX.dmgSmoke(v.x, v.y + 1.3, v.z, true); if (v.burn > 14) FX.fire(v.x, v.y + 0.6, v.z, 1.2); }
+      if (G.frame % 5 === 0) FX.sparks(v.x, v.y + 1, v.z, 2); }
+    if (v.exploded && (v.wreckT -= dt) <= 0) { const P = G.pcar || G.player;
+      if (!P || Math.hypot(v.x - P.x, v.z - P.z) > 55) despawnCar(v); else v.wreckT = 8; } }
   manageCops(dt);
 }
 // ---------- 警察下車追捕、開槍 ----------
@@ -5782,7 +5860,7 @@ function aiCop(h, a, dt) {
     const src = handPos(h, _hp).clone(), hitP = Math.random() < clamp(0.55 - d / 80, 0.12, 0.5);
     const ex = hitP ? tx : tx + rnd(-2.5, 2.5), ez = hitP ? tz : tz + rnd(-2.5, 2.5);
     tracer(src.x, src.y, src.z, ex, (G.pcar ? G.pcar.y + 0.9 : G.player.y + 1.2), ez); SFX.gun(false);
-    if (hitP) { if (G.pcar) { G.pcar.hp = Math.max(0, G.pcar.hp - 5); } else hurtPlayer(G.wanted >= 4 ? 9 : 6); }
+    if (hitP) { if (G.pcar) { damageVehicle(G.pcar, 5, 'gun'); } else hurtPlayer(G.wanted >= 4 ? 9 : 6); }
   }
   return true;
 }

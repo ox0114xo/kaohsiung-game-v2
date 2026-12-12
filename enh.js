@@ -1320,13 +1320,13 @@ function buildWorld() {
     ship(0xf0f2f4, 0x2456a6, sea2.x, sea2.z, .5, '海巡署'); }                                   // 海巡對峙
   // ---------- 搶車系統：所有路上載具都能搶（駕駛都是 NPC） ----------
   const STEAL = {
-    scooter:    { tn: 'moto',   label: '機車',       wanted: 1, L: 1.95, W: .72,  line: '欸！我的機車！搶劫啊！' },
-    mobility:   { tn: 'scooter', label: '代步車',    wanted: 1, L: 1.26, W: .62,  line: '我的代步車！來人啊！' },
-    wheelchair: { tn: 'wheel',  label: '電動輪椅',   wanted: 1, L: 1.1,  W: .68,  line: '連輪椅都搶？！報警！' },
-    truck:      { tn: 'truck',  label: '大卡車',     wanted: 2, L: 11.4, W: 2.5,  line: '我的車！貨還在上面！' },
-    bus:        { tn: 'bus',    label: '公車',       wanted: 2, L: 10.6, W: 2.55, line: '乘客還沒下車啊！' },
-    campaign:   { tn: 'van',    label: '宣傳車',     wanted: 2, L: 5.6,  W: 2.3,  line: '選舉車也搶？！' },
-    humvee:     { tn: 'van',    label: '軍用悍馬',   wanted: 2, L: 4.7,  W: 2.2,  line: '站住！這是軍車！' },
+    scooter:    { tn: 'moto',   label: '機車',       wanted: 1, hp: 70, L: 1.95, W: .72,  line: '欸！我的機車！搶劫啊！' },
+    mobility:   { tn: 'scooter', label: '代步車',    wanted: 1, hp: 45, L: 1.26, W: .62,  line: '我的代步車！來人啊！' },
+    wheelchair: { tn: 'wheel',  label: '電動輪椅',   wanted: 1, hp: 40, L: 1.1,  W: .68,  line: '連輪椅都搶？！報警！' },
+    truck:      { tn: 'truck',  label: '大卡車',     wanted: 2, hp: 240, L: 11.4, W: 2.5,  line: '我的車！貨還在上面！' },
+    bus:        { tn: 'bus',    label: '公車',       wanted: 2, hp: 220, L: 10.6, W: 2.55, line: '乘客還沒下車啊！' },
+    campaign:   { tn: 'van',    label: '宣傳車',     wanted: 2, hp: 130, L: 5.6,  W: 2.3,  line: '選舉車也搶？！' },
+    humvee:     { tn: 'van',    label: '軍用悍馬',   wanted: 2, hp: 170, L: 4.7,  W: 2.2,  line: '站住！這是軍車！' },
   };
   const stealAgents = () => [...anim.scooters, ...anim.specials, ...anim.trucks, ...anim.buses, ...anim.campaign];
   function stealDist(a, p) { const cfg = STEAL[a.kind]; if (!cfg || a.stolen) return 1e9;
@@ -1336,6 +1336,56 @@ function buildWorld() {
   function nearestSteal(p, maxD) { let best = null, bd = maxD;
     for (const a of stealAgents()) { const d = stealDist(a, p); if (d < bd) { bd = d; best = a; } }
     return best; }
+  // 載具血量：冒煙 → 起火 → 爆炸 → 殘骸（槍打得到，連鎖爆炸）
+  function agentFire(a) { if (a.fireG) return a.fireG;
+    const g = new T.Group(); g.position.y = .75; a.g.add(g);
+    const outer = new T.Mesh(coneG, new T.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: .75, depthWrite: false }));
+    outer.scale.set(1.5, 2.4, 1.5); outer.position.y = .9; g.add(outer);
+    const inner = new T.Mesh(coneG, new T.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .85, depthWrite: false }));
+    inner.scale.set(.85, 1.6, .85); inner.position.y = .65; g.add(inner);
+    const smoke = new T.Mesh(coneG, new T.MeshBasicMaterial({ color: 0x2a2a2e, transparent: true, opacity: .4, depthWrite: false }));
+    smoke.scale.set(1.1, 3.2, 1.1); smoke.position.y = 2.1; g.add(smoke);
+    g.visible = false; a.fireG = g; a.fireOuter = outer; a.fireInner = inner; a.smokeCone = smoke; return g; }
+  function damageAgent(a, dmg) { const cfg = STEAL[a.kind]; if (!cfg || a.stolen || a.exploded) return;
+    if (a.hp == null) a.hp = cfg.hp;
+    a.hp = Math.max(0, a.hp - dmg);
+    const frac = a.hp / cfg.hp, fg = agentFire(a);
+    if (frac < .62) { fg.visible = true; a.smokeCone.visible = true;
+      a.fireOuter.visible = a.fireInner.visible = frac < .35; }
+    if (frac < .35 && !a.fire) { a.fire = true; toast('🔥 ' + cfg.label + '起火了！'); }
+    else if (frac < .62 && !a.smoked) { a.smoked = true; toast(cfg.label + '冒煙了（血量 ' + Math.round(frac * 100) + '%）'); }
+    if (a.hp <= 0 && !a.fuse) a.fuse = .55; }
+  function explodeAgent(a) { if (a.exploded) return; const cfg = STEAL[a.kind], gp = a.g.position;
+    a.exploded = true; a.fire = false; a.fuse = 0;
+    if (KH.spawnWreck) KH.spawnWreck(cfg.tn, gp.x, gp.z, a.g.rotation.y);   // 燒焦殘骸留在原地
+    a.stolen = true; a.respawnT = 26; a.g.visible = false;
+    toast('💥 ' + cfg.label + '爆炸了！');
+    if (KH.explodeAt) KH.explodeAt(gp.x, gp.z, 10, 150); }                  // 連鎖爆炸波及鄰車
+  window.__KHShootNear = (x, z, dx, dz, R, dmg) => { let best = null, bt = R;
+    for (const a of stealAgents()) { const cfg = STEAL[a.kind]; if (!cfg || a.stolen || a.exploded) continue;
+      const gp = a.g.position, yaw = a.g.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -fz, rz = fx;
+      const ox = x - gp.x, oz = z - gp.z;
+      const lox = ox * rx + oz * rz, loz = ox * fx + oz * fz, ldx = dx * rx + dz * rz, ldz = dx * fx + dz * fz;
+      let t0 = 0, t1 = bt, ok = true;
+      for (const [lo, ld, half] of [[lox, ldx, cfg.W / 2 + .3], [loz, ldz, cfg.L / 2 + .3]]) {
+        if (Math.abs(ld) < 1e-6) { if (Math.abs(lo) > half) { ok = false; break; } continue; }
+        let ta = (-half - lo) / ld, tb = (half - lo) / ld; if (ta > tb) [ta, tb] = [tb, ta];
+        t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) { ok = false; break; } }
+      if (ok && t0 < bt) { bt = t0; best = a; } }
+    if (!best) return null;
+    damageAgent(best, dmg); sfx.noise(.12, .18, 2400);
+    const gp = best.g.position; return [gp.x, gp.y + .9, gp.z]; };
+  window.__KHExplodeNear = (x, z, radius, dmg) => {
+    for (const a of stealAgents()) { const cfg = STEAL[a.kind]; if (!cfg || a.stolen || a.exploded) continue;
+      const gp = a.g.position, d = Math.hypot(gp.x - x, gp.z - z);
+      if (d > radius + cfg.L / 2) continue;
+      damageAgent(a, dmg * Math.max(0, 1 - d / (radius + 2)));
+      if (a.hp <= 0 && a.fuse) a.fuse = Math.max(a.fuse, .35 + d * .14); } };
+  const tickAgents = dt => { for (const a of stealAgents()) { if (a.stolen || a.exploded) continue;
+      if (a.fireG && a.fireG.visible) { const f = 1 + Math.sin(performance.now() / 90 + a.ph) * .22;
+        a.fireOuter.scale.set(1.5 * f, 2.4 * f, 1.5 * f); a.fireInner.scale.set(.85 / f, 1.6 * f, .85 / f); }
+      if (a.fuse > 0) { a.fuse -= dt; if (a.fuse <= 0) explodeAgent(a); continue; }
+      if (a.fire) { damageAgent(a, 8 * dt); if (a.hp <= 0 && !a.fuse) a.fuse = .5; } } };
   window.__KHStealNear = () => { const p = KH.player(); if (!p || !KH.onFoot || !KH.onFoot()) return false;
     const a = nearestSteal(p, 3.1); if (!a) return false;
     const cfg = STEAL[a.kind], gp = a.g.position;
@@ -1346,7 +1396,7 @@ function buildWorld() {
     if (ok) { a.stolen = true; a.respawnT = 18; a.g.visible = false;               // NPC 下車逃跑由核心處理
       sfx.noise(.25, .25, 900); }
     return true; };
-  world = { root, anim, spawnAgent, rebuildChunk, edgePoint, KH, T, dummy, nearestSteal, STEAL };
+  world = { root, anim, spawnAgent, rebuildChunk, edgePoint, KH, T, dummy, nearestSteal, STEAL, tickAgents };
   return true;
 }
 // ---------- 世界動畫 ----------
@@ -1354,8 +1404,9 @@ function updateWorld(dt, now) { if (!world) return; const { anim, KH, dummy, spa
   const p = KH.player(); if (!p) return;
   const v = spd();
   const moveAgent = a => { if (!a.e) return;
-    if (a.stolen) { a.respawnT -= dt; if (a.respawnT <= 0) { a.stolen = false; a.g.visible = true;
-      spawnAgent(a, p.x, p.z); } return; }   // 被搶走的載具之後在別處重新出現（新 NPC）
+    if (a.stolen) { a.respawnT -= dt; if (a.respawnT <= 0) { a.stolen = false; a.exploded = false;
+      a.hp = null; a.fire = false; a.smoked = false; a.fuse = 0; if (a.fireG) a.fireG.visible = false;
+      a.g.visible = true; spawnAgent(a, p.x, p.z); } return; }   // 被搶走/炸掉的載具之後在別處重新出現（新 NPC）
     if (a.stopT > 0) { a.stopT -= dt;
       if (a.g.userData.bento) a.g.userData.bento.visible = true;
       return; }
@@ -1385,6 +1436,7 @@ function updateWorld(dt, now) { if (!world) return; const { anim, KH, dummy, spa
     a.g.rotation.y = Math.atan2(pt.tx * a.dir, pt.tz * a.dir) + (a.behavior === 'doublewhite' ? Math.sin(now / 380 + a.ph) * .06 : 0);
     a.g.rotation.z = a.behavior === 'doublewhite' ? Math.sin(now / 380 + a.ph) * .05 : 0; };
   anim.scooters.forEach(moveAgent); anim.trucks.forEach(moveAgent); anim.specials.forEach(moveAgent);
+  if (world.tickAgents) world.tickAgents(dt);
   { const near = KH.onFoot && KH.onFoot() ? world.nearestSteal(p, 4.2) : null;   // 靠近提示：可以搶
     if (near) { const cfg = world.STEAL[near.kind];
       stealPrompt.textContent = ('ontouchstart' in window ? '按「上車」搶' : '按 F 搶') + cfg.label + '（駕駛是 NPC）';
