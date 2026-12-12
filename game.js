@@ -1680,7 +1680,11 @@ const CAR_TYPES = {
   sedan:  { name: '轎車 Meridian', prof: 'sedan', L: 4.75, W: 1.86, wb: 2.82, wr: 0.34, ww: 0.24, track: 1.6, maxV: 48, acc: 9, brk: 18, grip: 8.6, steer: 0.6, mass: 1.45, base: 44, pool: 22, colors: ['#c8ccd2', '#2d3a4a', '#7a1020', '#e8e4dc', '#0f5132', '#3d3d3d', '#b38b59', '#5a7da8', '#ffffff', '#8a9a5b'] },
   taxi:   { name: '計程車 Harbor Cab', prof: 'sedan', L: 4.75, W: 1.86, wb: 2.82, wr: 0.34, ww: 0.24, track: 1.6, maxV: 47, acc: 9, brk: 18, grip: 8.6, steer: 0.6, mass: 1.45, base: 44, pool: 8, colors: ['#ffc61a'], taxi: true },
   police: { name: '警車 Interceptor', prof: 'muscle', L: 4.8, W: 1.92, wb: 2.8, wr: 0.36, ww: 0.27, track: 1.64, maxV: 61, acc: 14, brk: 22, grip: 9.8, steer: 0.6, mass: 1.6, base: 42, pool: 11, colors: ['#121418'], police: true },
-  scooter: { name: '電動代步車', custom: 'scooter', L: 1.26, W: 0.62, wb: 0.86, wr: 0.12, ww: 0.075, track: 0.5, maxV: 4.4, acc: 2.8, brk: 7, grip: 12, steer: 0.62, mass: 0.32, base: 20, pool: 3, colors: ['#ff5f9e', '#ff7eb6', '#e8457a'] },
+  scooter: { name: '電動代步車', custom: 'scooter', ride: true, seat: [0.21, 0.16], L: 1.26, W: 0.62, wb: 0.86, wr: 0.12, ww: 0.075, track: 0.5, maxV: 4.4, acc: 2.8, brk: 7, grip: 12, steer: 0.62, mass: 0.32, base: 20, pool: 6, colors: ['#ff5f9e', '#ff7eb6', '#e8457a', '#8a4b9e', '#2456a6'] },
+  moto:   { name: '機車', custom: 'moto', ride: true, seat: [0.32, 0.34], L: 1.95, W: 0.72, wb: 1.32, wr: 0.3, ww: 0.11, track: 0.14, maxV: 33, acc: 11, brk: 16, grip: 9, steer: 0.66, mass: 0.42, base: 24, pool: 12, colors: ['#d8d8dc', '#22242a', '#c8102e', '#2456a6', '#2e8b8b', '#f2c14e', '#8a4b9e', '#a8c8b8'] },
+  wheel:  { name: '電動輪椅', custom: 'wheel', ride: true, seat: [0.08, 0.1], L: 1.1, W: 0.68, wb: 0.62, wr: 0.3, ww: 0.07, track: 0.72, maxV: 3.4, acc: 2.2, brk: 6, grip: 12, steer: 0.8, mass: 0.3, base: 18, pool: 6, colors: ['#33363c', '#2456a6', '#c8102e'] },
+  truck:  { name: '大卡車聯結車', custom: 'truck', L: 9.6, W: 2.5, wb: 6.4, wr: 0.52, ww: 0.36, track: 2.05, maxV: 30, acc: 4.2, brk: 11, grip: 7, steer: 0.5, mass: 5.5, base: 40, pool: 7, colors: ['#2456a6', '#d8d8dc', '#c8102e', '#2e7d46', '#f2f2f2'] },
+  bus:    { name: '公車', custom: 'bus', L: 10.6, W: 2.55, wb: 6.8, wr: 0.52, ww: 0.36, track: 2.1, maxV: 29, acc: 4.6, brk: 11, grip: 7, steer: 0.5, mass: 5, base: 40, pool: 6, colors: ['#e8ecef', '#7fd4c1', '#f2c14e'] },
   van:    { name: '廂型車 Hauler', prof: 'van', L: 5.1, W: 2.0, wb: 3.1, wr: 0.38, ww: 0.25, track: 1.7, maxV: 36, acc: 6.5, brk: 14, grip: 7.6, steer: 0.55, mass: 2.3, base: 33, pool: 8, colors: ['#f1f1f1', '#d4a72c', '#3e6b4f', '#a33b2b', '#2f5d8a', '#7b5ea7'] },
 };
 // 側面輪廓（z 沿車長、y 高度）：upper 由車頭底往上、沿車頂到車尾底
@@ -1746,8 +1750,54 @@ function scooterGeoms(t) {
   beam.setAttribute('uv', new T.Float32BufferAttribute([0.3, 0, 0.7, 0, 1, 1, 0, 1], 2)); beam.setIndex([0, 2, 1, 0, 3, 2]);
   return { paint: mergeG(paint), glass: gbGeo(sg), det: gbGeo(det), head: gbGeo(head), tail: gbGeo(tail), sir: null, beam };
 }
+// 搶得到的載具外型：機車/電動輪椅/卡車/公車（玩家駕駛時用核心物理，騎士坐在上面看得到）
+function customGeoms(tn) {
+  const t = CAR_TYPES[tn], K = CAR_UV, pg = new GB(), sg = new GB(), det = new GB(), head = new GB(), tail = new GB();
+  const dk = [0.07, 0.07, 0.08], gr = [0.42, 0.44, 0.47], ch = [0.78, 0.8, 0.83];
+  if (tn === 'moto') {
+    pg.box(-0.24, 0.34, 0.42, 0.24, 1.02, 0.62, { c: W1 });            // 前擋板
+    pg.box(-0.2, 0.28, -0.92, 0.2, 0.72, -0.18, { c: W1 });           // 車尾殼
+    pg.box(-0.17, 0.3, -0.2, 0.17, 0.48, 0.44, { c: W1 });            // 腳踏板車身
+    sg.box(-0.19, 0.74, -0.78, 0.19, 0.86, -0.12, { c: W1 });         // 座墊（glass 槽當黑座）
+    det.box(-0.3, 1.06, 0.34, 0.3, 1.12, 0.42, { uv: K.white, c: dk }); // 把手
+    for (const sx of [-1, 1]) { det.box(sx * 0.3 - 0.02, 1.1, 0.36, sx * 0.3 + 0.02, 1.32, 0.4, { uv: K.white, c: dk });
+      det.box(sx * 0.36 - 0.09, 1.3, 0.34, sx * 0.36 + 0.09, 1.44, 0.4, { uv: K.white, c: ch }); } // 後視鏡
+    det.box(0.16, 0.24, -0.95, 0.27, 0.4, -0.3, { uv: K.white, c: ch }); // 排氣管
+    det.box(-0.16, 0.52, -0.99, 0.16, 0.7, -0.94, { uv: K.plate, c: W1 }); // 車牌
+    head.box(-0.13, 0.82, 0.6, 0.13, 1.0, 0.68, { c: [1, 0.95, 0.86] });
+    tail.box(-0.12, 0.66, -0.96, 0.12, 0.76, -0.9, { c: [1, 0.05, 0.03] });
+  } else if (tn === 'wheel') {
+    pg.box(-0.26, 0.14, -0.3, 0.26, 0.42, 0.34, { c: W1 });           // 馬達座
+    sg.box(-0.3, 0.48, -0.32, 0.3, 0.6, 0.24, { c: W1 });             // 座椅
+    sg.box(-0.3, 0.6, -0.42, 0.3, 1.24, -0.3, { c: W1 });             // 靠背
+    for (const sx of [-1, 1]) det.box(sx * 0.34 - 0.04, 0.78, -0.3, sx * 0.34 + 0.04, 0.86, 0.22, { uv: K.white, c: dk }); // 扶手
+    det.box(0.3, 0.86, 0.16, 0.38, 1.0, 0.24, { uv: K.white, c: dk }); // 搖桿
+    det.box(-0.24, 0.08, 0.36, 0.24, 0.16, 0.56, { uv: K.white, c: gr }); // 腳踏
+    head.box(-0.08, 0.3, 0.32, 0.08, 0.4, 0.38, { c: [1, 0.95, 0.86] });
+    tail.box(-0.1, 0.3, -0.44, 0.1, 0.4, -0.38, { c: [1, 0.05, 0.03] });
+  } else if (tn === 'truck') {
+    pg.box(-1.2, 0.5, 2.6, 1.2, 2.9, 4.75, { c: W1 });                // 車頭
+    sg.box(-1.08, 1.85, 4.55, 1.08, 2.72, 4.78, { c: W1 });           // 擋風玻璃
+    det.box(-1.28, 0.55, -4.8, 1.28, 3.35, 2.45, { uv: K.white, c: [0.72, 0.74, 0.76] }); // 貨櫃
+    det.box(-1.3, 0.3, -4.8, 1.3, 0.62, 4.8, { uv: K.white, c: dk }); // 底盤
+    for (const sx of [-1, 1]) head.box(sx * 0.85 - 0.24, 0.85, 4.72, sx * 0.85 + 0.24, 1.2, 4.82, { c: [1, 0.95, 0.86] });
+    tail.box(-1.1, 0.7, -4.86, 1.1, 1.0, -4.78, { c: [1, 0.05, 0.03] });
+  } else { // bus
+    pg.box(-1.27, 0.45, -5.3, 1.27, 3.35, 5.3, { c: W1 });            // 車身
+    sg.box(-1.3, 2.05, -5.0, 1.3, 2.95, 5.32, { c: W1 });             // 車窗帶
+    det.box(-1.3, 0.95, -5.28, 1.3, 1.75, 5.28, { uv: K.white, c: [0.85, 0.35, 0.55] }); // 滿版廣告色帶
+    det.box(-0.85, 3.0, 5.28, 0.85, 3.34, 5.36, { uv: K.white, c: dk }); // 路線牌
+    for (const sx of [-1, 1]) head.box(sx * 0.88 - 0.24, 0.8, 5.28, sx * 0.88 + 0.24, 1.15, 5.38, { c: [1, 0.95, 0.86] });
+    tail.box(-1.05, 0.95, -5.38, 1.05, 1.4, -5.28, { c: [1, 0.05, 0.03] });
+  }
+  const hl = t.L / 2, beam = new T.BufferGeometry();
+  beam.setAttribute('position', new T.Float32BufferAttribute([-0.5, 0.4, hl, 0.5, 0.4, hl, 2.6, 0.05, hl + 11, -2.6, 0.05, hl + 11], 3));
+  beam.setAttribute('uv', new T.Float32BufferAttribute([0.3, 0, 0.7, 0, 1, 1, 0, 1], 2)); beam.setIndex([0, 2, 1, 0, 3, 2]);
+  return { paint: gbGeo(pg), glass: gbGeo(sg), det: gbGeo(det), head: gbGeo(head), tail: gbGeo(tail), sir: null, beam };
+}
 function buildCarGeoms(tn) {
   if (CAR_TYPES[tn].custom === 'scooter') return scooterGeoms(CAR_TYPES[tn]);
+  if (CAR_TYPES[tn].custom) return customGeoms(tn);
   const t = CAR_TYPES[tn], P = PROFILES[t.prof], W = t.W, L = t.L, hl = L / 2;
   const paint = [], glass = [], det = new GB(), head = new GB(), tail = new GB(), sir = new GB();
   paint.push(colorize(extrude(bodyShape(t, P), W), W1));
@@ -1813,7 +1863,7 @@ class Vehicle {
     this.pitch = 0; this.roll = 0; this.spin = 0; this.hp = 100; this.dead = false; this.sink = 0; this.smokeT = 0;
     this.driver = 'none'; this.ai = null; Object.assign(this.inp, { thr: 0, brk: 0, steer: 0, hb: false, rev: false });
     this.skid = 0; this.rpm = 0; this.gear = 1; this.hitT = 0; this.honkT = 0; this.surf = 0; this.brakeOn = false;
-    this.siren = false; this.age = 0; this.keep = false; this.lastW = null; this.color = '#ffffff'; this.rider = null; this.gr = null;
+    this.siren = false; this.age = 0; this.keep = false; this.lastW = null; this.color = '#ffffff'; this.rider = null; this.gr = null; this.stolenFrom = false; this.stealLabel = null;
   }
   get speed() { return Math.hypot(this.vx, this.vz); }
 }
@@ -2887,6 +2937,10 @@ function initParked() {
   let n = 0;
   for (const s of beach) { if (s === s0 || Math.random() < 0.5) continue; park(spawnCar(pick(['sedan', 'muscle', 'van', 'sedan', 'taxi']), s.x, s.z, s.yaw)); if (++n >= 7) break; }
   for (const s of POLICE_SLOTS.slice(0, 3)) park(spawnCar('police', s.x, s.z, s.yaw));
+  { const fx = Math.sin(s0.yaw), fz = Math.cos(s0.yaw), rx = fz, rz = -fx;   // 起點旁停機車＋電動輪椅，馬上能騎能搶
+    park(spawnCar('moto', s0.x + rx * 3.2, s0.z + rz * 3.2, s0.yaw));
+    park(spawnCar('moto', s0.x + rx * 4.4, s0.z + rz * 4.4, s0.yaw));
+    park(spawnCar('wheel', s0.x - rx * 3.2, s0.z - rz * 3.2, s0.yaw)); }
   for (const s of city.sort(() => Math.random() - 0.5).slice(0, 9)) park(spawnCar(pick(['sedan', 'sedan', 'sport', 'muscle', 'van']), s.x, s.z, s.yaw));
 }
 
@@ -2944,6 +2998,7 @@ function nearestCar(maxD) {
 }
 function tryEnterExit() {
   if (G.pcar) { exitCar(); return; }
+  if (window.__KHStealNear && window.__KHStealNear()) return;   // 增強層載具（機車/代步車/輪椅/卡車/公車/宣傳車）優先搶
   const st = nearStation(G.player.x, G.player.z), v = nearestCar(2.6);
   if (nearCasino(G.player.x, G.player.z)) { openCasino(); return; }
   const rk = rideNear(); if (rk) { startRide(rk); return; }
@@ -2953,12 +3008,13 @@ function tryEnterExit() {
 }
 function enterCar(v) {
   const h = G.player;
-  if (v.tn === 'scooter') {                    // 代步車：人坐在上面看得到
-    const stolen = v.driver === 'granny';
-    if (stolen) grannyStolen(v);
+  if (v.t.ride) {                              // 機車/代步車/電動輪椅：人坐在上面看得到
+    const stolen = v.driver === 'granny' || v.stolenFrom;
+    if (v.driver === 'granny') grannyStolen(v);
     v.driver = 'player'; v.ai = null; v.parked = false; v.keep = true; v.inp.rev = true; v.gr = null;
     G.pcar = v; h.ride = v; v.rider = h; h.hidden = false; h.vx = h.vz = 0; h.atk = null; seatOn(h, v);
-    toast(stolen ? '搶了阿嬤的代步車！（最高時速 15 公里）' : v.t.name + '（最高時速 15 公里）');
+    const kmh = Math.round(v.t.maxV * 3.6);
+    toast((stolen ? '搶到' : '騎上') + (v.stealLabel || v.t.name) + '！（最高時速 ' + kmh + ' 公里，F 下車）');
     CAM.mode = 'car'; return;
   }
   if (v.driver === 'ai' || v.driver === 'police') {
@@ -2968,7 +3024,7 @@ function enterCar(v) {
     if (v.driver === 'police') addWanted(2, '搶警車'); else if (policeNear(55)) addWanted(1, '當街搶車');
     SFX.thump(0.35); toast('搶到 ' + v.t.name);
     panicAround(v.x, v.z, 15);
-  } else toast(v.t.name);
+  } else toast(v.stolenFrom ? '搶到' + (v.stealLabel || v.t.name) + '！' : v.t.name);
   v.driver = 'player'; v.ai = null; v.siren = false; v.parked = false; v.keep = false; v.inp.rev = true;
   G.pcar = v; h.hidden = true; h.vx = h.vz = 0;
   if (G.radio && SFX.on) toast('電台：發大財 FM 88.8 · 港都電台');
@@ -3591,6 +3647,22 @@ function updateCamera(cam, dt) {
 let RENDERER, SCENE, CAMERA, COMPOSER = null, BLOOM = null, PR = 1, last = 0;
 // 增強層鉤子：暴露場景與玩家位置，讓 enh.js 把內容做進 3D 世界（非螢幕覆蓋）
 window.__KH = { scene: () => SCENE, LL, groundH, player: () => G.pcar || G.player, night: () => G.night, shake: v => { G.shake = Math.max(G.shake || 0, v); }, roadNear, ePt, edges: () => EDGES,
+  onFoot: () => G.state === 'play' && !G.pcar && !!G.player,
+  steal: (tn, x, z, yaw, label, wantedN, line, spd0) => {   // 搶增強層載具：轉核心載具駕駛＋NPC 下車逃跑＋通緝
+    if (G.state !== 'play' || G.pcar || !G.player) return false;
+    const v = spawnCar(tn, x, z, yaw); if (!v) return false;
+    v.stolenFrom = true; v.stealLabel = label;
+    v.vx = Math.sin(yaw) * (spd0 || 0) * 0.35; v.vz = Math.cos(yaw) * (spd0 || 0) * 0.35;
+    const lx = Math.cos(yaw), lz = -Math.sin(yaw);
+    const npc = spawnHuman(x + lx * (v.t.W / 2 + 0.9), z + lz * (v.t.W / 2 + 0.9));
+    if (npc) { npc.ai = { mode: 'walk', b: nearestBlock(npc.x, npc.z), p: 0, dir: 1, spd: 1.4, off: 0 };
+      npc.ai.p = loopProject(npc.ai.b, npc.x, npc.z);
+      startFlee(npc, npc.x + lx * 34 + rnd(-10, 10), npc.z + lz * 34 + rnd(-10, 10), 7);
+      if (line) say(npc, line, 3, true); }
+    panicAround(x, z, 16); SFX.thump(0.35);
+    enterCar(v);
+    if (wantedN > 0) addWanted(wantedN, '搶' + label); else if (policeNear(55)) addWanted(1, '當街搶車');
+    return true; },
   giveWeapon: id => { const i = WEAPONS.findIndex(w => w.id === id); if (i < 0 || !G.player) return false;
     CB.wpn = i; setHold(G.player, id); HUD.weapon(WEAPONS[i]); toast('撿到武器：' + WEAPONS[i].name + '（按攻擊射擊，Q 切換）'); return true; } };
 const _focusTitle = { x: LOVE.x - 150, z: LOVE.z - 100 };
@@ -4453,7 +4525,7 @@ function loopPosI(b, p, ins) { const r = loopPos(b, p, SW - ins); return [r[0], 
 function loopProjI(b, x, z) { return loopProject(b, x, z); }
 function seatOn(h, v) {
   const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
-  h.x = v.x - fx * 0.21; h.z = v.z - fz * 0.21; h.y = v.y + 0.16; h.yaw = v.yaw; h.speed = 0; h.vx = h.vz = 0; h.state = 'ride'; h.grounded = true;
+  const st = v.t.seat || [0.21, 0.16]; h.x = v.x - fx * st[0]; h.z = v.z - fz * st[0]; h.y = v.y + st[1]; h.yaw = v.yaw; h.speed = 0; h.vx = h.vz = 0; h.state = 'ride'; h.grounded = true;
 }
 function grannyDrive(v, dt) {
   const g = v.gr, r = v.rider; if (!g || !r) { v.driver = 'none'; return; }

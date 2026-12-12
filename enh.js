@@ -3,6 +3,7 @@
 // 場景內容：機車海車流（高雄式左轉/雙白線/逆向/拖鞋/手搖飲/紅燈吃便當）、
 // 路邊停滿機車一格塞兩三台、待轉區機車群＋汽車佔待轉區、人肉擋車、
 // 代步車/電動輪椅 NPC、大卡車聯結車（港區柏油特別爛）、爛柏油貼花
+// 搶車：機車駕駛是 NPC（露臉），機車/代步車/電動輪椅/卡車/公車/宣傳車/悍馬全可搶，NPC 下車逃跑＋通緝。
 // （坑洞/補丁/裂縫/積水/標線磨損/車轍，過坑震動）、街頭垃圾（痰痕/煙蒂/
 // 手搖飲杯/滿出垃圾桶＋垃圾袋）、廟會陣頭、夜市燈串、2027 新地標
 // （富邦BOT/義享/好市多/台積電/亞灣棧庫/世運演唱會/漢神巨蛋＋市集/
@@ -42,6 +43,9 @@ const toastEl = document.createElement('div');
 toastEl.style.cssText = 'position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:6;padding:8px 18px;border-radius:999px;background:rgba(8,19,27,.8);color:#fff4e6;font:700 16px sans-serif;pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap';
 document.body.appendChild(toastEl);
 let toastT = 0; function toast(t) { toastEl.textContent = t; toastEl.style.opacity = 1; toastT = performance.now(); }
+const stealPrompt = document.createElement('div');
+stealPrompt.style.cssText = 'position:fixed;left:50%;bottom:calc(186px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:5;padding:7px 16px;border-radius:999px;background:rgba(122,10,24,.88);border:1px solid rgba(255,210,63,.55);color:#fff4e6;font:800 15px sans-serif;pointer-events:none;white-space:nowrap;display:none';
+document.body.appendChild(stealPrompt);
 // ---------- 合成音效 ----------
 const sfx = { ctx: null, rainNode: null,
   ac() { if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); return this.ctx; },
@@ -298,11 +302,14 @@ function buildWorld() {
     }
     if (opt.hat) { C(g, mat(opt.hat, .7), .21, .13, 0, .19, 0);
       const brim = C(g, mat(opt.hat, .7), .27, .03, 0, .13, .1); brim.scale.z = .62; }           // 帽簷
-    if (opt.helmet) { const helm = new T.Mesh(sphHi, mat(opt.helmet, .28));
-      helm.scale.set(.4, .38, .44); helm.position.set(0, .07, -.01); g.add(helm);
+    if (opt.helmet) { const helm = new T.Mesh(new T.SphereGeometry(.5, 20, 12, 0, Math.PI * 2, 0, 1.52),
+        mat(opt.helmet, .28));                                                                     // 露臉安全帽（瓜皮帽）
+      helm.scale.set(.42, .4, .46); helm.position.set(0, .1, -.02); g.add(helm);
       const visor = B(g, new T.MeshStandardMaterial({ color: 0x223344, roughness: .12, metalness: .5,
-        transparent: true, opacity: .55 }), .3, .13, .03, 0, .05, .2); visor.rotation.x = -.15; // 安全帽面罩
-      B(g, mat(0xf2f2f2, .4), .34, .05, .4, 0, -.1, 0); }                                        // 帽緣
+        transparent: true, opacity: .5 }), .3, .12, .03, 0, .24, .19); visor.rotation.x = -.7;      // 面罩掀起來，臉看得到
+      for (const sx of [-1, 1]) { const earCov = new T.Mesh(sphHi, mat(opt.helmet, .35));
+        earCov.scale.set(.07, .16, .2); earCov.position.set(sx * .19, .02, -.02); g.add(earCov); } // 耳罩
+      B(g, mat(0x22242a, .6), .05, .16, .03, .1, -.16, .1); }                                      // 帽帶
     return g; }
   anim.people = [];
   function person(parent, px, py, pz, ry, opt) { opt = opt || {}; const g = new T.Group();
@@ -495,10 +502,16 @@ function buildWorld() {
       pl.position.set(0, .5, pz2); pl.rotation.y = ry2; g.add(pl); }                             // 車牌
     C(g, mat(0x8a8f96, .35), .055, .3, .62, .28, -L / 2 - .08, 0, Math.PI / 2);                 // 排氣管
     return g; }
+  function driverIn(g, px, py, pz, shirt) { const d = new T.Group(); d.position.set(px, py, pz); g.add(d);
+    const torso = new T.Mesh(capG, shirtMat(shirt || pick(shirtCols)));
+    torso.scale.set(.46, .32, .3); torso.position.y = .34; d.add(torso);                            // 駕駛軀幹
+    for (const sx of [-1, 1]) { const arm = limb(d, mat(pick(skinTones), .62), .06, .34, sx * .26, .42, .18);
+      arm.rotation.x = -1.05; }                                                                     // 手握方向盤
+    const hd = head(d, {}); hd.position.y = .92; return d; }                                        // 駕駛有臉
   function truck(parent) { const g = new T.Group(); parent.add(g);
     const cab = new T.MeshStandardMaterial({ color: pick([0x2456a6, 0xd8d8dc, 0xc8102e, 0x2e7d46, 0xf2f2f2]),
       roughness: .28, metalness: .5, envMapIntensity: 1.15 });
-    B(g, cab, 2.4, 2.2, 2.2, 0, 1.7, 4.6); B(g, M.glass, 2.2, .9, .1, 0, 2.2, 5.72);
+    B(g, cab, 2.4, 2.2, 2.2, 0, 1.7, 4.6); driverIn(g, -.55, 1.05, 5.05); B(g, M.glass, 2.2, .9, .1, 0, 2.2, 5.72);
     B(g, mat(0x1c1e22, .5), 1.7, .5, .08, 0, 1.05, 5.72);                                       // 護罩
     for (const sx of [-1, 1]) { B(g, mat(0xfff6d8, .2, 0xffe9a8, 1), .42, .3, .08, sx * .88, 1.15, 5.72);
       B(g, cab, .14, .5, .08, sx * 1.32, 2.25, 5.3); }                                          // 頭燈+後視鏡
@@ -526,7 +539,7 @@ function buildWorld() {
   function bus(parent) { const g = new T.Group(); parent.add(g);
     const bodyM = new T.MeshStandardMaterial({ color: 0xe8ecef, roughness: .35, metalness: .35, envMapIntensity: 1.1 });
     B(g, bodyM, 2.55, 2.9, 10.6, 0, 1.95, 0);
-    B(g, M.glass, 2.3, 1.05, .1, 0, 2.45, 5.32);                                                 // 前擋
+    driverIn(g, -.72, 1.25, 4.55); B(g, M.glass, 2.3, 1.05, .1, 0, 2.45, 5.32);                  // 駕駛＋前擋
     sign(g, pick(['幹線', '紅線', '橘線', '港都幹線']), '#1c1c20', '#ffd23f', 1.7, .42, 0, 3.18, 5.36, 0); // 路線牌
     const adM = new T.MeshStandardMaterial({ map: busAdTex(), roughness: .42, metalness: .15 });
     for (const sx of [-1, 1]) { const ad = new T.Mesh(new T.PlaneGeometry(10.4, 2.2), adM);
@@ -998,7 +1011,7 @@ function buildWorld() {
     spawnAgent(a, P.station.x, P.station.z); a.speed = 7 + rnd() * 3; anim.buses.push(a); }
   // 宣傳車：帆布＋喇叭＋車頂看板＋揮手的人（虛構標語），廣播空間音效
   { const g = new T.Group(); root.add(g);
-    B(g, mat(0xf2f2f2, .35), 2.3, 1.5, 5.6, 0, 1.15, 0); B(g, M.glass, 2.05, .75, .1, 0, 1.62, 2.82);
+    B(g, mat(0xf2f2f2, .35), 2.3, 1.5, 5.6, 0, 1.15, 0); driverIn(g, -.5, .78, 2.05); B(g, M.glass, 2.05, .75, .1, 0, 1.62, 2.82);
     for (const sx of [-1, 1]) { sign(g, '高雄向前行 懇請支持', '#0b6e4f', '#ffffff', 5.2, 1.35,
         sx * 1.17, 1.3, 0, sx > 0 ? Math.PI / 2 : -Math.PI / 2);                                  // 車身帆布
       wheel(g, .46, .3, sx * 1.02, .46, 1.85); wheel(g, .46, .3, sx * 1.02, .46, -1.85);
@@ -1240,7 +1253,7 @@ function buildWorld() {
   soldier(P.tower85.x + 16, P.tower85.z + 12, Math.PI / 2, 26); soldier(P.stadium.x + 20, P.stadium.z + 16, 0, 30);
   function humvee(parent) { const g = new T.Group(); parent.add(g);
     const camo = mat(0x4c5a33, .65), camo2 = mat(0x3d4a2c, .65);
-    B(g, camo, 2.2, .75, 4.7, 0, .85, 0); B(g, camo2, 2.05, .8, 2.5, 0, 1.6, -.35);
+    B(g, camo, 2.2, .75, 4.7, 0, .85, 0); B(g, camo2, 2.05, .8, 2.5, 0, 1.6, -.35); driverIn(g, -.5, .72, .35, 0x4c5a33);
     B(g, M.glass, 1.9, .55, .12, 0, 1.72, .92); B(g, M.glass, .12, .5, 1.6, -1.04, 1.68, -.3);
     B(g, M.glass, .12, .5, 1.6, 1.04, 1.68, -.3);
     B(g, camo2, 1.7, .18, 1.1, 0, 2.1, -.5);                                                    // 車頂偵察艙
@@ -1305,7 +1318,35 @@ function buildWorld() {
   { const sea = at(120.2520, 22.6150), sea2 = at(120.2620, 22.6000);
     ship(0x5d6a72, 0x8a2a2a, sea.x, sea.z, .5, '解放軍艦');                                     // 外海軍艦
     ship(0xf0f2f4, 0x2456a6, sea2.x, sea2.z, .5, '海巡署'); }                                   // 海巡對峙
-  world = { root, anim, spawnAgent, rebuildChunk, edgePoint, KH, T, dummy };
+  // ---------- 搶車系統：所有路上載具都能搶（駕駛都是 NPC） ----------
+  const STEAL = {
+    scooter:    { tn: 'moto',   label: '機車',       wanted: 1, L: 1.95, W: .72,  line: '欸！我的機車！搶劫啊！' },
+    mobility:   { tn: 'scooter', label: '代步車',    wanted: 1, L: 1.26, W: .62,  line: '我的代步車！來人啊！' },
+    wheelchair: { tn: 'wheel',  label: '電動輪椅',   wanted: 1, L: 1.1,  W: .68,  line: '連輪椅都搶？！報警！' },
+    truck:      { tn: 'truck',  label: '大卡車',     wanted: 2, L: 11.4, W: 2.5,  line: '我的車！貨還在上面！' },
+    bus:        { tn: 'bus',    label: '公車',       wanted: 2, L: 10.6, W: 2.55, line: '乘客還沒下車啊！' },
+    campaign:   { tn: 'van',    label: '宣傳車',     wanted: 2, L: 5.6,  W: 2.3,  line: '選舉車也搶？！' },
+    humvee:     { tn: 'van',    label: '軍用悍馬',   wanted: 2, L: 4.7,  W: 2.2,  line: '站住！這是軍車！' },
+  };
+  const stealAgents = () => [...anim.scooters, ...anim.specials, ...anim.trucks, ...anim.buses, ...anim.campaign];
+  function stealDist(a, p) { const cfg = STEAL[a.kind]; if (!cfg || a.stolen) return 1e9;
+    const gp = a.g.position, yaw = a.g.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw);
+    const dx = p.x - gp.x, dz = p.z - gp.z, lz = dx * fx + dz * fz, lx = dx * -fz + dz * fx;
+    return Math.hypot(Math.max(0, Math.abs(lx) - cfg.W / 2), Math.max(0, Math.abs(lz) - cfg.L / 2)); }
+  function nearestSteal(p, maxD) { let best = null, bd = maxD;
+    for (const a of stealAgents()) { const d = stealDist(a, p); if (d < bd) { bd = d; best = a; } }
+    return best; }
+  window.__KHStealNear = () => { const p = KH.player(); if (!p || !KH.onFoot || !KH.onFoot()) return false;
+    const a = nearestSteal(p, 3.1); if (!a) return false;
+    const cfg = STEAL[a.kind], gp = a.g.position;
+    if ((a.speed || 0) > 13 && a.stopT <= 0) { toast('太快了搶不到，等它慢下來！'); return true; }
+    const ok = KH.steal && KH.steal(cfg.tn, gp.x, gp.z, a.g.rotation.y, cfg.label, cfg.wanted, cfg.line,
+      a.stopT > 0 ? 0 : a.speed);
+    if (!ok) toast('搶不到，換一台試試');
+    if (ok) { a.stolen = true; a.respawnT = 18; a.g.visible = false;               // NPC 下車逃跑由核心處理
+      sfx.noise(.25, .25, 900); }
+    return true; };
+  world = { root, anim, spawnAgent, rebuildChunk, edgePoint, KH, T, dummy, nearestSteal, STEAL };
   return true;
 }
 // ---------- 世界動畫 ----------
@@ -1313,6 +1354,8 @@ function updateWorld(dt, now) { if (!world) return; const { anim, KH, dummy, spa
   const p = KH.player(); if (!p) return;
   const v = spd();
   const moveAgent = a => { if (!a.e) return;
+    if (a.stolen) { a.respawnT -= dt; if (a.respawnT <= 0) { a.stolen = false; a.g.visible = true;
+      spawnAgent(a, p.x, p.z); } return; }   // 被搶走的載具之後在別處重新出現（新 NPC）
     if (a.stopT > 0) { a.stopT -= dt;
       if (a.g.userData.bento) a.g.userData.bento.visible = true;
       return; }
@@ -1342,6 +1385,11 @@ function updateWorld(dt, now) { if (!world) return; const { anim, KH, dummy, spa
     a.g.rotation.y = Math.atan2(pt.tx * a.dir, pt.tz * a.dir) + (a.behavior === 'doublewhite' ? Math.sin(now / 380 + a.ph) * .06 : 0);
     a.g.rotation.z = a.behavior === 'doublewhite' ? Math.sin(now / 380 + a.ph) * .05 : 0; };
   anim.scooters.forEach(moveAgent); anim.trucks.forEach(moveAgent); anim.specials.forEach(moveAgent);
+  { const near = KH.onFoot && KH.onFoot() ? world.nearestSteal(p, 4.2) : null;   // 靠近提示：可以搶
+    if (near) { const cfg = world.STEAL[near.kind];
+      stealPrompt.textContent = ('ontouchstart' in window ? '按「上車」搶' : '按 F 搶') + cfg.label + '（駕駛是 NPC）';
+      stealPrompt.style.display = 'block'; }
+    else stealPrompt.style.display = 'none'; }
   if (anim.buses) anim.buses.forEach(moveAgent);
   if (anim.campaign) anim.campaign.forEach(moveAgent);
   // 空間音效：聽者跟玩家，機車/八加九排氣管/宣傳車廣播/陣頭鑼鼓依距離方位
