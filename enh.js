@@ -457,23 +457,35 @@ function buildWorld() {
     if (label) { sign(g, label, bg || '#7a0a18', fg || '#ffd200', Math.min(17, per * 1.7), 2.1, 0, 4.1, -(rows * 3.2 + 1.6), 0);
       for (const sx of [-6.5, 6.5]) C(g, M.red, .16, 4.2, sx, 2.1, -(rows * 3.2 + 1.6)); }
     return g; }
-  function crowd(cx, cz, n, spread, yaw) { // 人潮（instanced 身體+頭，上下彈跳）
+  function crowd(cx, cz, n, spread, yaw) { // 人潮（instanced 身體+頭+五官+手臂，上下彈跳；遠看也不能無臉）
     const bodyIM = new T.InstancedMesh(new T.CapsuleGeometry(.24, .78, 3, 8),
       new T.MeshStandardMaterial({ roughness: .85 }), n);
     const headIM = new T.InstancedMesh(sphHi, new T.MeshStandardMaterial({ roughness: .62 }), n);
     const hairIM = new T.InstancedMesh(sphHi, new T.MeshStandardMaterial({ roughness: .92 }), n);
     const legIM = new T.InstancedMesh(capG, new T.MeshStandardMaterial({ roughness: .9 }), n);
+    const armIM = new T.InstancedMesh(capG, new T.MeshStandardMaterial({ roughness: .85 }), n * 2);
+    const eyeIM = new T.InstancedMesh(sphHi, mat(0xffffff, .35), n * 2);
+    const pupilIM = new T.InstancedMesh(sphHi, mat(0x1a120c, .3), n * 2);
+    const browIM = new T.InstancedMesh(boxG, mat(0x2b1d16, .9), n * 2);
+    const noseIM = new T.InstancedMesh(sphHi, mat(0xc98f66, .62), n);
+    const mouthIM = new T.InstancedMesh(boxG, mat(0xa34a42, .55), n);
+    const cheekIM = new T.InstancedMesh(sphHi, mat(0xe89a7e, .8), n * 2);
+    const earIM = new T.InstancedMesh(sphHi, new T.MeshStandardMaterial({ roughness: .62 }), n * 2);
     const base = [];
     for (let i = 0; i < n; i++) { const a = rnd() * 6.283, rr = Math.sqrt(rnd()) * spread;
       const px = cx + Math.cos(a) * rr * 1.5, pz = cz + Math.sin(a) * rr;
+      const shirtC = pick(shirtCols), skinC = pick(skinTones);
       base.push({ x: px, z: pz, y: gH(px, pz), ph: rnd() * 6.28, drink: rnd() < .6, sc: .94 + rnd() * .1 });
-      bodyIM.setColorAt(i, new T.Color(pick(shirtCols)));
-      headIM.setColorAt(i, new T.Color(pick(skinTones)));
+      bodyIM.setColorAt(i, new T.Color(shirtC));
+      armIM.setColorAt(i * 2, new T.Color(shirtC)); armIM.setColorAt(i * 2 + 1, new T.Color(shirtC));
+      headIM.setColorAt(i, new T.Color(skinC));
+      earIM.setColorAt(i * 2, new T.Color(skinC)); earIM.setColorAt(i * 2 + 1, new T.Color(skinC));
       hairIM.setColorAt(i, new T.Color(pick(hairCols)));
       legIM.setColorAt(i, new T.Color(pick([0x2b3a55, 0x444444, 0x6b7c8d, 0x1c1c20]))); }
-    bodyIM.frustumCulled = headIM.frustumCulled = hairIM.frustumCulled = legIM.frustumCulled = false;
-    root.add(bodyIM, headIM, hairIM, legIM);
-    anim.crowd = anim.crowd || []; anim.crowd.push({ bodyIM, headIM, hairIM, legIM, base });
+    for (const im of [bodyIM, headIM, hairIM, legIM, armIM, eyeIM, pupilIM, browIM, noseIM, mouthIM, cheekIM, earIM]) {
+      im.frustumCulled = false; root.add(im); }
+    anim.crowd = anim.crowd || [];
+    anim.crowd.push({ bodyIM, headIM, hairIM, legIM, armIM, eyeIM, pupilIM, browIM, noseIM, mouthIM, cheekIM, earIM, base });
     return base; }
   function tower(lon, lat, w, d, h, color, label, bg, fg, lit) { const p = at(lon, lat); const g = new T.Group();
     g.position.set(p.x, p.y, p.z); root.add(g);
@@ -956,7 +968,7 @@ function buildWorld() {
   return true;
 }
 // ---------- 世界動畫 ----------
-function updateWorld(dt, now) { if (!world) return; const { anim, KH, dummy } = world;
+function updateWorld(dt, now) { if (!world) return; const { anim, KH, dummy, spawnAgent } = world;
   const p = KH.player(); if (!p) return;
   const v = spd();
   const moveAgent = a => { if (!a.e) return;
@@ -1001,20 +1013,41 @@ function updateWorld(dt, now) { if (!world) return; const { anim, KH, dummy } = 
     const fx = f.a.x + (f.b.x - f.a.x) * k, fz = f.a.z + (f.b.z - f.a.z) * k;
     f.g.position.set(fx, -.35 + Math.sin(now / 900) * .12, fz);
     f.g.rotation.y = Math.atan2((f.b.x - f.a.x) * (f.t < 1 ? 1 : -1), (f.b.z - f.a.z) * (f.t < 1 ? 1 : -1)); }
-  // 人潮彈跳
+  // 人潮彈跳（五官跟著頭的方向走，任何距離都有臉）
   if (anim.crowd) for (const c of anim.crowd) { c.base.forEach((b, i) => {
       const bob = Math.abs(Math.sin(now / 420 + b.ph)) * .07, sway = Math.sin(now / 640 + b.ph) * .05;
-      dummy.rotation.set(0, b.ph + sway, sway * .6);
+      const yaw = b.ph + sway, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+      dummy.rotation.set(0, yaw, sway * .6);
       dummy.position.set(b.x, b.y + .42 * b.sc, b.z); dummy.scale.set(.3 * b.sc, .24 * b.sc, .3 * b.sc);
       dummy.updateMatrix(); c.legIM.setMatrixAt(i, dummy.matrix);                                  // 腿
       dummy.position.y = b.y + (1.08 + bob) * b.sc; dummy.scale.set(.92 * b.sc, .72 * b.sc, .62 * b.sc);
       dummy.updateMatrix(); c.bodyIM.setMatrixAt(i, dummy.matrix);                                 // 軀幹
-      dummy.position.y = b.y + (1.66 + bob) * b.sc; dummy.scale.set(.31 * b.sc, .37 * b.sc, .33 * b.sc);
+      for (const sx of [-1, 1]) { const k = i * 2 + (sx > 0 ? 1 : 0);                              // 手臂
+        dummy.rotation.set(Math.sin(now / 420 + b.ph) * .18 * sx, yaw, sx * .22);
+        dummy.position.set(b.x + rx * sx * .27 * b.sc, b.y + (1.08 + bob) * b.sc, b.z + rz * sx * .27 * b.sc);
+        dummy.scale.set(.13 * b.sc, .3 * b.sc, .13 * b.sc);
+        dummy.updateMatrix(); c.armIM.setMatrixAt(k, dummy.matrix); }
+      dummy.rotation.set(0, yaw, sway * .6);
+      const hy = b.y + (1.66 + bob) * b.sc;
+      dummy.position.set(b.x, hy, b.z); dummy.scale.set(.31 * b.sc, .37 * b.sc, .33 * b.sc);
       dummy.updateMatrix(); c.headIM.setMatrixAt(i, dummy.matrix);                                 // 頭
-      dummy.position.y = b.y + (1.76 + bob) * b.sc; dummy.scale.set(.335 * b.sc, .3 * b.sc, .355 * b.sc);
-      dummy.updateMatrix(); c.hairIM.setMatrixAt(i, dummy.matrix); });                             // 頭髮
-    c.bodyIM.instanceMatrix.needsUpdate = c.headIM.instanceMatrix.needsUpdate =
-      c.hairIM.instanceMatrix.needsUpdate = c.legIM.instanceMatrix.needsUpdate = true; }
+      dummy.position.set(b.x - fx * .035 * b.sc, b.y + (1.78 + bob) * b.sc, b.z - fz * .035 * b.sc);
+      dummy.scale.set(.335 * b.sc, .29 * b.sc, .345 * b.sc);
+      dummy.updateMatrix(); c.hairIM.setMatrixAt(i, dummy.matrix);                                 // 頭髮（後挪不遮臉）
+      const face = (im, k, lx, ly, lz, sx2, sy2, sz2) => {                                        // 五官定位
+        dummy.position.set(b.x + (rx * lx + fx * lz) * b.sc, hy + ly * b.sc, b.z + (rz * lx + fz * lz) * b.sc);
+        dummy.scale.set(sx2 * b.sc, sy2 * b.sc, sz2 * b.sc);
+        dummy.updateMatrix(); im.setMatrixAt(k, dummy.matrix); };
+      for (const sx of [-1, 1]) { const k = i * 2 + (sx > 0 ? 1 : 0);
+        face(c.eyeIM, k, sx * .062, .045, .148, .056, .066, .034);                                 // 眼白
+        face(c.pupilIM, k, sx * .062, .045, .17, .03, .038, .022);                                 // 瞳孔
+        face(c.browIM, k, sx * .065, .118, .152, .08, .018, .022);                                 // 眉毛
+        face(c.cheekIM, k, sx * .105, -.06, .128, .074, .048, .024);                               // 腮紅
+        face(c.earIM, k, sx * .155, -.01, 0, .054, .094, .074); }                                  // 耳朵
+      face(c.noseIM, i, 0, -.025, .168, .05, .076, .064);                                          // 鼻子
+      face(c.mouthIM, i, 0, -.125, .146, .09, .024, .024); });                                     // 嘴唇
+    for (const im of [c.bodyIM, c.headIM, c.hairIM, c.legIM, c.armIM, c.eyeIM, c.pupilIM,
+      c.browIM, c.noseIM, c.mouthIM, c.cheekIM, c.earIM]) im.instanceMatrix.needsUpdate = true; }
   // 精緻人物動畫：呼吸/左右張望/手臂微擺（陣頭成員加走路擺臂抬腿）
   if (anim.people) for (const g of anim.people) { const pt = g.userData.parts; if (!pt) continue;
     const t = now / 1000 + g.userData.ph, inProc = anim.procession && anim.procession.members.includes(g);

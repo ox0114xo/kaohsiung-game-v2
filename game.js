@@ -5379,7 +5379,7 @@ async function chatSend(h, text) {
 // ============================================================
 const CRW = { ready: false, types: [], agents: [], near: [], far: null, acc: 0, mats: [] };
 const CROWD_TYPES = ['m01', 'f01', 'm08', 'f03', 'bm02', 'f12'];
-const CROWD_NEAR = 34, CROWD_CAP = 34;
+const CROWD_NEAR = 44, CROWD_CAP = 56;
 function bakeCrowd(scene) {
   const tmp = spawnHuman(0, 0, CROWD_TYPES[0]); if (!tmp) return;
   const v = new T.Vector3();
@@ -5400,10 +5400,22 @@ function bakeCrowd(scene) {
     CRW.types.push({ id, poses });
   }
   despawnHuman(tmp);
-  // 遠處：簡化人形（膠囊身體＋頭髮），上衣用每人顏色、其他固定色
+  // 遠處：簡化人形（膠囊身體＋頭髮＋五官，遠看也不能無臉），上衣用每人顏色、其他固定色
   const cap = (r, l, x, y, z, col) => withColor(new T.CapsuleGeometry(r, l, 2, 6).translate(x, y, z), hexRGB(col));
+  const sph = (r, x, y, z, col) => withColor(new T.SphereGeometry(r, 8, 6).scale(1, 1.15, 0.55).translate(x, y, z), hexRGB(col));
+  const bx = (w, h, d, x, y, z, col) => withColor(new T.BoxGeometry(w, h, d).translate(x, y, z), hexRGB(col));
   const shirt = mergeG([cap(0.17, 0.38, 0, 1.17, 0, '#ffffff'), cap(0.055, 0.42, -0.23, 1.12, 0, '#ffffff'), cap(0.055, 0.42, 0.23, 1.12, 0, '#ffffff')]);
-  const rest = mergeG([cap(0.075, 0.62, -0.09, 0.42, 0, '#2b2f3a'), cap(0.075, 0.62, 0.09, 0.42, 0, '#2b2f3a'), withColor(new T.SphereGeometry(0.115, 8, 6).translate(0, 1.6, 0), hexRGB('#d6a27c')), withColor(new T.SphereGeometry(0.12, 8, 4, 0, PI * 2, 0, PI / 2).translate(0, 1.63, -0.01), hexRGB('#1d1714')), withColor(new T.SphereGeometry(0.06, 6, 4).translate(-0.23, 0.82, 0), hexRGB('#d6a27c')), withColor(new T.SphereGeometry(0.06, 6, 4).translate(0.23, 0.82, 0), hexRGB('#d6a27c'))]);
+  const rest = mergeG([cap(0.075, 0.62, -0.09, 0.42, 0, '#2b2f3a'), cap(0.075, 0.62, 0.09, 0.42, 0, '#2b2f3a'),
+    withColor(new T.SphereGeometry(0.125, 10, 8).scale(0.92, 1.08, 0.98).translate(0, 1.6, 0), hexRGB('#d6a27c')), // 頭
+    withColor(new T.SphereGeometry(0.13, 10, 6, 0, PI * 2, 0, PI / 2).scale(0.95, 1, 1).translate(0, 1.645, -0.025), hexRGB('#1d1714')), // 頭髮（往後挪不遮臉）
+    sph(0.032, -0.115, 1.6, 0, '#d6a27c'), sph(0.032, 0.115, 1.6, 0, '#d6a27c'), // 耳朵
+    sph(0.021, -0.045, 1.63, 0.108, '#ffffff'), sph(0.021, 0.045, 1.63, 0.108, '#ffffff'), // 眼白
+    sph(0.012, -0.045, 1.63, 0.12, '#1a120c'), sph(0.012, 0.045, 1.63, 0.12, '#1a120c'), // 瞳孔
+    bx(0.045, 0.01, 0.014, -0.047, 1.668, 0.112, '#2b1d16'), bx(0.045, 0.01, 0.014, 0.047, 1.668, 0.112, '#2b1d16'), // 眉毛
+    sph(0.018, 0, 1.585, 0.122, '#c98f66'), // 鼻子
+    bx(0.042, 0.012, 0.014, 0, 1.532, 0.108, '#a34a42'), // 嘴唇
+    sph(0.024, -0.078, 1.565, 0.092, '#e89a7e'), sph(0.024, 0.078, 1.565, 0.092, '#e89a7e'), // 腮紅
+    withColor(new T.SphereGeometry(0.06, 6, 4).translate(-0.23, 0.82, 0), hexRGB('#d6a27c')), withColor(new T.SphereGeometry(0.06, 6, 4).translate(0.23, 0.82, 0), hexRGB('#d6a27c'))]);
   const fm = new T.MeshLambertMaterial({ vertexColors: true });
   CRW.far = new T.InstancedMesh(shirt, fm, 520); CRW.far.count = 0; CRW.far.frustumCulled = false; scene.add(CRW.far);
   CRW.far2 = new T.InstancedMesh(rest, fm, 520); CRW.far2.count = 0; CRW.far2.frustumCulled = false; scene.add(CRW.far2);
