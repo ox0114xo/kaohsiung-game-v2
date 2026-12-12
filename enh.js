@@ -123,6 +123,12 @@ function buildWorld() {
   if (!T || !scene) return false;
   const LL = KH.LL, gH = KH.groundH;
   const root = new T.Group(); scene.add(root);
+  // 核心人物（主角+路人蒙皮模型）材質精緻化：法線細節/貼圖銳利度/環境反射/投影
+  scene.traverse(o => { if (o.isSkinnedMesh) { o.castShadow = true;
+    const m = o.material; if (m && !m.userData.polished) { m.userData.polished = true;
+      if (m.normalScale) m.normalScale.set(1.25, 1.25);
+      m.envMapIntensity = 1.15;
+      for (const tx of [m.map, m.normalMap]) if (tx) { tx.anisotropy = 8; tx.needsUpdate = true; } } } });
   const MAT = {};
   const mat = (c, rough, emissive, ei) => new T.MeshStandardMaterial({ color: c, roughness: rough == null ? .85 : rough, metalness: .05,
     emissive: emissive || 0x000000, emissiveIntensity: ei || 0 });
@@ -158,17 +164,110 @@ function buildWorld() {
     procession: null, led: [], bobT: 0, chunkKey: '', chunk: null, waitBox: null };
   // ---------- 人物 / 機車 / 汽車模型 ----------
   const shirtCols = [0xff5a5a, 0x3a86ff, 0xffd23f, 0x2ec4b6, 0xff8fab, 0xf2f2f2, 0x222831, 0x7b5ea7];
+  // ---------- 精緻人物：五官/髮型/衣服紋理/手腳比例/配件 ----------
+  const skinTones = [0xf2c9a4, 0xe8b48c, 0xd99e73, 0xc98a5e, 0xf6d7b8];
+  const hairCols = [0x1a1512, 0x2b1d16, 0x3d2a1c, 0x111111, 0x5a4030, 0xd9d9d9];
+  const sphHi = new T.SphereGeometry(.5, 20, 16), capG = new T.CapsuleGeometry(.5, 1, 4, 12);
+  function limb(parent, m, r, len, px, py, pz) { const o = new T.Mesh(capG, m);
+    o.scale.set(r * 2, len / 2, r * 2); o.position.set(px, py, pz); parent.add(o); return o; }
+  const shirtTexCache = {};
+  function shirtMat(col) { const key = col; if (shirtTexCache[key]) return shirtTexCache[key];
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    const hex = '#' + col.toString(16).padStart(6, '0'); g.fillStyle = hex; g.fillRect(0, 0, 128, 128);
+    const style = Math.floor(rnd() * 4);
+    g.fillStyle = 'rgba(255,255,255,.28)';
+    if (style === 0) for (let i = 0; i < 4; i++) g.fillRect(0, 18 + i * 30, 128, 7);            // 條紋
+    else if (style === 1) { g.beginPath(); g.arc(64, 58, 24, 0, 7); g.fill();                     // 圖案
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.arc(64, 58, 13, 0, 7); g.fill(); }
+    else if (style === 2) for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++)
+      if ((i + j) % 2) g.fillRect(i * 26, j * 26, 26, 26);                                       // 格紋
+    else { g.fillRect(0, 96, 128, 12); g.fillRect(14, 30, 26, 30); }                             // 下擺+口袋
+    g.fillStyle = 'rgba(0,0,0,.32)'; g.fillRect(44, 0, 40, 12);                                  // 領口
+    g.fillStyle = 'rgba(0,0,0,.14)'; for (let i = 0; i < 160; i++) g.fillRect(rnd() * 128, rnd() * 128, 2, 1); // 布紋
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace;
+    return shirtTexCache[key] = new T.MeshStandardMaterial({ map: t, roughness: .88 }); }
+  function head(parent, opt) { opt = opt || {}; const g = new T.Group(); parent.add(g);
+    const skin = mat(opt.skin || pick(skinTones), .62);
+    const skull = new T.Mesh(sphHi, skin); skull.scale.set(.31, .37, .33); skull.position.y = .02; g.add(skull);
+    const jaw = new T.Mesh(sphHi, skin); jaw.scale.set(.24, .2, .26); jaw.position.set(0, -.13, .03); g.add(jaw);
+    for (const sx of [-1, 1]) { const ear = new T.Mesh(sphHi, skin);                             // 耳朵
+      ear.scale.set(.05, .09, .07); ear.position.set(sx * .155, -.01, 0); g.add(ear);
+      const white = new T.Mesh(sphHi, mat(0xffffff, .35)); white.scale.set(.052, .06, .03);      // 眼白
+      white.position.set(sx * .062, .045, .148); g.add(white);
+      const pupil = new T.Mesh(sphHi, mat(0x201612, .3)); pupil.scale.set(.026, .034, .02);      // 瞳孔
+      pupil.position.set(sx * .062, .045, .168); g.add(pupil);
+      const brow = B(g, mat(opt.greyHair ? 0xcccccc : 0x2b1d16), .075, .016, .02, sx * .065, .115, .155);
+      brow.rotation.z = sx * -.12; }                                                             // 眉毛
+    const nose = new T.Mesh(sphHi, skin); nose.scale.set(.045, .07, .06);                        // 鼻子
+    nose.position.set(0, -.025, .165); g.add(nose);
+    B(g, mat(0xb5655a, .55), .085, .02, .02, 0, -.125, .145);                                    // 嘴唇
+    for (const sx of [-1, 1]) { const cheek = new T.Mesh(sphHi, mat(0xf0a58e, .8));             // 腮紅
+      cheek.scale.set(.07, .045, .02); cheek.position.set(sx * .105, -.06, .13); g.add(cheek); }
+    if (opt.mask) { const mk = B(g, mat(pick([0xbfe3f2, 0xf2f2f2, 0xffd9e8]), .9), .24, .15, .05, 0, -.08, .14);
+      mk.rotation.x = .12; }                                                                     // 口罩
+    if (opt.glasses || rnd() < .22) for (const sx of [-1, 1]) {                                  // 眼鏡
+      const ring = new T.Mesh(new T.TorusGeometry(.052, .008, 6, 18), M.black);
+      ring.position.set(sx * .065, .045, .165); g.add(ring); }
+    // 髮型：短髮/長髮/包頭/平頭/白髮/帽子
+    const hairC = opt.greyHair ? 0xd9d9d9 : pick(hairCols), hairM = mat(hairC, .92);
+    const style = opt.hair != null ? opt.hair : Math.floor(rnd() * 4);
+    if (!opt.hat && !opt.helmet) {
+      const top = new T.Mesh(sphHi, hairM); top.scale.set(.335, .3, .355);
+      top.position.set(0, .1, -.025); g.add(top);
+      const fringe = B(g, hairM, .3, .09, .08, 0, .14, .13); fringe.rotation.x = .35;             // 瀏海
+      if (style === 1) { const back = B(g, hairM, .3, .52, .1, 0, -.22, -.16); back.rotation.x = -.06; // 長髮
+        for (const sx of [-1, 1]) B(g, hairM, .07, .4, .12, sx * .16, -.18, -.02); }
+      else if (style === 2) { const bun = new T.Mesh(sphHi, hairM); bun.scale.set(.15, .15, .15);
+        bun.position.set(0, .27, -.1); g.add(bun); }                                             // 包頭
+      else if (style === 3) top.scale.y = .18;                                                   // 平頭
+    }
+    if (opt.hat) { C(g, mat(opt.hat, .7), .21, .13, 0, .19, 0);
+      const brim = C(g, mat(opt.hat, .7), .27, .03, 0, .13, .1); brim.scale.z = .62; }           // 帽簷
+    if (opt.helmet) { const helm = new T.Mesh(sphHi, mat(opt.helmet, .28));
+      helm.scale.set(.4, .38, .44); helm.position.set(0, .07, -.01); g.add(helm);
+      const visor = B(g, new T.MeshStandardMaterial({ color: 0x223344, roughness: .12, metalness: .5,
+        transparent: true, opacity: .55 }), .3, .13, .03, 0, .05, .2); visor.rotation.x = -.15; // 安全帽面罩
+      B(g, mat(0xf2f2f2, .4), .34, .05, .4, 0, -.1, 0); }                                        // 帽緣
+    return g; }
+  anim.people = [];
   function person(parent, px, py, pz, ry, opt) { opt = opt || {}; const g = new T.Group();
     g.position.set(px, py, pz); g.rotation.y = ry || 0; parent.add(g);
-    const shirt = mat(opt.shirt || pick(shirtCols)), pants = mat(opt.pants || pick([0x2b3a55, 0x444444, 0x6b7c8d, 0x1c1c20]));
-    B(g, pants, .16, .75, .18, -.11, .38, 0); B(g, pants, .16, .75, .18, .11, .38, 0);
-    if (opt.slippers) { B(g, mat(0xff7b39), .17, .05, .34, -.11, .03, .06); B(g, mat(0xff7b39), .17, .05, .34, .11, .03, .06); }
-    B(g, shirt, .44, .62, .26, 0, 1.06, 0);
-    B(g, shirt, .13, .55, .15, -.3, 1.05, opt.armF ? .18 : 0); B(g, shirt, .13, .55, .15, .3, 1.05, opt.armF ? .18 : 0);
-    S(g, opt.greyHair ? mat(0xd9d9d9) : M.skin, .17, 0, 1.58, 0);
-    if (opt.hat) C(g, mat(opt.hat), .24, .1, 0, 1.72, 0);
-    if (opt.drink) { const d = new T.Group(); d.position.set(.34, .82, .22); g.add(d);
-      C(d, mat(0xf7e8c9, .4), .055, .17, 0, 0, 0); C(d, M.red, .012, .2, .02, .14, 0, .25); }
+    const sc = opt.scale || (.96 + rnd() * .09); g.scale.setScalar(sc);
+    const shirtC = opt.shirt || pick(shirtCols), shirt = shirtMat(shirtC);
+    const pants = mat(opt.pants || pick([0x2b3a55, 0x444444, 0x6b7c8d, 0x1c1c20, 0x8a7a5f]), .9);
+    const skin = mat(pick(skinTones), .62);
+    const parts = {};
+    for (const sx of [-1, 1]) { const hip = new T.Group(); hip.position.set(sx * .1, .86, 0); g.add(hip);
+      limb(hip, pants, .085, .42, 0, -.2, 0);                                                    // 大腿
+      const knee = new T.Group(); knee.position.y = -.42; hip.add(knee);
+      limb(knee, opt.shorts ? skin : pants, .065, .4, 0, -.19, 0);                               // 小腿
+      if (opt.slippers) { B(knee, mat(0xff7b39, .7), .1, .035, .27, 0, -.42, .07);
+        B(knee, skin, .09, .05, .2, 0, -.39, .05); }                                            // 拖鞋+腳
+      else { B(knee, mat(pick([0xf2f2f2, 0x222831, 0xc8102e, 0x3a86ff]), .55), .11, .09, .29, 0, -.4, .06);
+        B(knee, M.white, .115, .035, .3, 0, -.445, .06); }                                       // 球鞋+鞋底
+      parts[sx < 0 ? 'legL' : 'legR'] = hip; parts[sx < 0 ? 'kneeL' : 'kneeR'] = knee; }
+    const torso = new T.Mesh(capG, shirt); torso.scale.set(.46, .34, .3);                        // 軀幹（膠囊）
+    torso.position.y = 1.14; g.add(torso); parts.torso = torso;
+    B(g, pants, .36, .14, .26, 0, .9, 0);                                                        // 腰頭
+    C(g, skin, .07, .14, 0, 1.47, 0);                                                            // 脖子
+    for (const sx of [-1, 1]) { const sh = new T.Group(); sh.position.set(sx * .26, 1.36, 0); g.add(sh);
+      limb(sh, shirt, .075, .3, 0, -.14, 0);                                                     // 上臂（袖）
+      const el = new T.Group(); el.position.y = -.3; sh.add(el);
+      limb(el, skin, .058, .27, 0, -.12, 0);                                                     // 前臂
+      const hand = new T.Mesh(sphHi, skin); hand.scale.set(.085, .11, .09);                      // 手
+      hand.position.y = -.3; el.add(hand);
+      if (opt.armF) { sh.rotation.x = -.85; el.rotation.x = -.35; }
+      parts[sx < 0 ? 'armL' : 'armR'] = sh; parts[sx < 0 ? 'elbL' : 'elbR'] = el; }
+    const hd = head(g, opt); hd.position.y = 1.68; parts.head = hd;
+    if (opt.backpack || rnd() < .3) { const bp = B(g, mat(pick(shirtCols), .8), .34, .44, .17, 0, 1.16, -.24);
+      B(g, M.dark, .26, .2, .05, 0, 1.05, -.34); }                                               // 背包+前袋
+    if (opt.drink) { const d = new T.Group(); d.position.set(0, -.34, .1); parts.elbR.add(d);
+      C(d, mat(0xf7e8c9, .4), .055, .17, 0, 0, 0); C(d, M.red, .012, .2, .02, .14, 0, .25);
+      parts.armR.rotation.x = -.5; parts.elbR.rotation.x = -.7; }                                // 手持手搖飲
+    if (opt.phone || rnd() < .25) { const ph = B(parts.elbL, M.black, .09, .17, .02, 0, -.36, .08);
+      ph.rotation.x = -.5; parts.armL.rotation.x = -.45; parts.elbL.rotation.x = -.85; }         // 低頭滑手機
+    g.userData.parts = parts; g.userData.ph = rnd() * 9;
+    anim.people.push(g); if (anim.people.length > 240) anim.people.splice(0, 80);
     return g; }
   const scooterCols = [0xd8d8dc, 0x22242a, 0xc8102e, 0x2456a6, 0x2e8b8b, 0xf2c14e, 0x8a4b9e, 0xe8e3d8];
   function scooter(parent, opt) { opt = opt || {}; const g = new T.Group(); parent.add(g);
@@ -182,15 +281,27 @@ function buildWorld() {
     C(g, M.grey, .1, .15, 0, .27, .62, 0, Math.PI / 2); C(g, M.grey, .1, .15, 0, .27, -.78, 0, Math.PI / 2);
     B(g, mat(0xfff2b0, .3, 0xffdd66, .8), .2, .12, .05, 0, .98, .62); // 頭燈
     if (opt.rider !== false) { const r = new T.Group(); r.position.set(0, .78, -.3); g.add(r);
-      const shirt = mat(pick(shirtCols));
-      B(r, shirt, .44, .6, .27, 0, .42, 0);
-      B(r, shirt, .13, .5, .15, -.3, .42, .3).rotation.x = -.9;
-      B(r, shirt, .13, .5, .15, .3, .42, .3).rotation.x = -.9;
-      B(r, mat(0x2b3a55), .16, .55, .18, -.2, -.05, .28).rotation.x = -1.1;
-      B(r, mat(0x2b3a55), .16, .55, .18, .2, -.05, .28).rotation.x = -1.1;
-      if (opt.slippers) { B(r, mat(0xff7b39), .16, .05, .34, -.2, -.3, .5); B(r, mat(0xff7b39), .16, .05, .34, .2, -.3, .5); }
-      S(r, M.skin, .16, 0, .92, 0);
-      const helm = S(r, mat(pick(scooterCols), .3), .2, 0, .99, -.02, .82); helm.scale.z = .44;
+      const shirt = shirtMat(pick(shirtCols)), pants = mat(pick([0x2b3a55, 0x333333, 0x6b7c8d]), .9);
+      const skin = mat(pick(skinTones), .62);
+      const torso = new T.Mesh(capG, shirt); torso.scale.set(.46, .32, .3);
+      torso.position.set(0, .42, .02); torso.rotation.x = .14; r.add(torso);                     // 前傾騎姿
+      for (const sx of [-1, 1]) { const sh = new T.Group(); sh.position.set(sx * .26, .62, .06); r.add(sh);
+        limb(sh, shirt, .075, .3, 0, -.14, 0); sh.rotation.x = -.95; sh.rotation.z = sx * .18;    // 手臂前伸握把
+        const el = new T.Group(); el.position.y = -.3; sh.add(el);
+        limb(el, skin, .058, .26, 0, -.11, 0); el.rotation.x = -.3;
+        const hand = new T.Mesh(sphHi, skin); hand.scale.set(.085, .1, .09);
+        hand.position.y = -.28; el.add(hand);
+        const hip = new T.Group(); hip.position.set(sx * .13, .14, .05); r.add(hip);
+        limb(hip, pants, .085, .42, 0, -.2, 0); hip.rotation.x = -1.25;                          // 大腿前伸
+        const knee = new T.Group(); knee.position.y = -.42; hip.add(knee);
+        limb(knee, pants, .065, .4, 0, -.19, 0); knee.rotation.x = 1.15;                         // 小腿下垂踏板
+        if (opt.slippers) B(knee, mat(0xff7b39, .7), .1, .035, .27, 0, -.42, .07);
+        else B(knee, mat(0xf2f2f2, .55), .11, .09, .29, 0, -.4, .06); }
+      C(r, skin, .07, .13, 0, .78, .08);                                                         // 脖子
+      const hd = head(r, { helmet: pick(scooterCols), mask: rnd() < .3 });
+      hd.position.set(0, .98, .1); hd.rotation.x = .08;
+      if (rnd() < .35) { const bp = B(r, mat(pick(shirtCols), .8), .34, .42, .17, 0, .44, -.24); // 背包
+        bp.rotation.x = .14; }
       g.userData.rider = r; }
     if (opt.drink !== false && rnd() < .75) { const d = new T.Group(); d.position.set(.18, .72, .38); g.add(d); // 掛鉤手搖飲
       C(d, mat(pick([0xf7e8c9, 0xd9f2e2, 0xffe0ec]), .4), .06, .19, 0, 0, 0);
@@ -349,15 +460,20 @@ function buildWorld() {
   function crowd(cx, cz, n, spread, yaw) { // 人潮（instanced 身體+頭，上下彈跳）
     const bodyIM = new T.InstancedMesh(new T.CapsuleGeometry(.24, .78, 3, 8),
       new T.MeshStandardMaterial({ roughness: .85 }), n);
-    const headIM = new T.InstancedMesh(sphG, M.skin, n);
+    const headIM = new T.InstancedMesh(sphHi, new T.MeshStandardMaterial({ roughness: .62 }), n);
+    const hairIM = new T.InstancedMesh(sphHi, new T.MeshStandardMaterial({ roughness: .92 }), n);
+    const legIM = new T.InstancedMesh(capG, new T.MeshStandardMaterial({ roughness: .9 }), n);
     const base = [];
     for (let i = 0; i < n; i++) { const a = rnd() * 6.283, rr = Math.sqrt(rnd()) * spread;
       const px = cx + Math.cos(a) * rr * 1.5, pz = cz + Math.sin(a) * rr;
-      base.push({ x: px, z: pz, y: gH(px, pz), ph: rnd() * 6.28, drink: rnd() < .6 });
-      bodyIM.setColorAt(i, new T.Color(pick(shirtCols))); }
-    bodyIM.frustumCulled = headIM.frustumCulled = false;
-    root.add(bodyIM, headIM);
-    anim.crowd = anim.crowd || []; anim.crowd.push({ bodyIM, headIM, base });
+      base.push({ x: px, z: pz, y: gH(px, pz), ph: rnd() * 6.28, drink: rnd() < .6, sc: .94 + rnd() * .1 });
+      bodyIM.setColorAt(i, new T.Color(pick(shirtCols)));
+      headIM.setColorAt(i, new T.Color(pick(skinTones)));
+      hairIM.setColorAt(i, new T.Color(pick(hairCols)));
+      legIM.setColorAt(i, new T.Color(pick([0x2b3a55, 0x444444, 0x6b7c8d, 0x1c1c20]))); }
+    bodyIM.frustumCulled = headIM.frustumCulled = hairIM.frustumCulled = legIM.frustumCulled = false;
+    root.add(bodyIM, headIM, hairIM, legIM);
+    anim.crowd = anim.crowd || []; anim.crowd.push({ bodyIM, headIM, hairIM, legIM, base });
     return base; }
   function tower(lon, lat, w, d, h, color, label, bg, fg, lit) { const p = at(lon, lat); const g = new T.Group();
     g.position.set(p.x, p.y, p.z); root.add(g);
@@ -606,8 +722,10 @@ function buildWorld() {
     for (const [wx, wz] of [[-.36, .48], [.36, .48], [-.36, -.48], [.36, -.48]])
       C(g, M.black, .19, .11, wx, .19, wz, 0, Math.PI / 2);
     const r = new T.Group(); r.position.set(0, .82, -.22); g.add(r);
-    B(r, mat(pick([0x9db4c8, 0xc9b8a3, 0xa8c686])), .44, .58, .27, 0, .36, 0);
-    S(r, mat(0xe8e8e8), .17, 0, .86, 0); C(r, mat(0xf2c14e), .27, .07, 0, .98, 0);
+    const mt = new T.Mesh(capG, shirtMat(pick([0x9db4c8, 0xc9b8a3, 0xa8c686])));
+    mt.scale.set(.46, .3, .3); mt.position.y = .36; r.add(mt);
+    for (const sx of [-1, 1]) { limb(r, mat(0x5a5a5a, .9), .08, .4, sx * .13, .02, .22).rotation.x = -1.2; }
+    const mh = head(r, { greyHair: true, hat: 0xf2c14e, glasses: true }); mh.position.y = .88;
     B(r, mat(0xf7e8c9, .4), .11, .18, .11, .3, .18, .42); // 手搖飲
     return g; }
   function wheelchair(parent) { const g = new T.Group(); parent.add(g);
@@ -617,7 +735,11 @@ function buildWorld() {
       C(g, M.black, .09, .06, sx * .8, .09, .42, 0, Math.PI / 2); }
     B(g, mat(0x33363c), .5, .3, .5, 0, .22, .18);
     const r = new T.Group(); r.position.set(0, .55, -.05); g.add(r);
-    B(r, mat(pick(shirtCols)), .44, .58, .27, 0, .36, 0); S(r, M.skin, .16, 0, .86, 0);
+    const wt = new T.Mesh(capG, shirtMat(pick(shirtCols)));
+    wt.scale.set(.46, .3, .3); wt.position.y = .36; r.add(wt);
+    for (const sx of [-1, 1]) { limb(r, mat(0x2b3a55, .9), .08, .42, sx * .13, .02, .2).rotation.x = -1.25;
+      limb(r, mat(pick(shirtCols), .85), .07, .34, sx * .3, .34, .1).rotation.x = -.7; }
+    const wh = head(r, { mask: rnd() < .4 }); wh.position.y = .88;
     B(r, mat(0xf7e8c9, .4), .11, .18, .11, .3, .22, .3);
     return g; }
   for (let i = 0; i < 4; i++) { const a = { kind: 'mobility', behavior: 'wander', g: mobility(root),
@@ -754,12 +876,30 @@ function updateWorld(dt, now) { if (!world) return; const { anim, KH, dummy } = 
     f.g.rotation.y = Math.atan2((f.b.x - f.a.x) * (f.t < 1 ? 1 : -1), (f.b.z - f.a.z) * (f.t < 1 ? 1 : -1)); }
   // 人潮彈跳
   if (anim.crowd) for (const c of anim.crowd) { c.base.forEach((b, i) => {
-      const bob = Math.abs(Math.sin(now / 420 + b.ph)) * .07;
-      dummy.position.set(b.x, b.y + .82 + bob, b.z); dummy.rotation.set(0, b.ph, 0);
-      dummy.scale.set(1, 1, 1); dummy.updateMatrix(); c.bodyIM.setMatrixAt(i, dummy.matrix);
-      dummy.position.y = b.y + 1.62 + bob; dummy.scale.set(.34, .34, .34);
-      dummy.updateMatrix(); c.headIM.setMatrixAt(i, dummy.matrix); });
-    c.bodyIM.instanceMatrix.needsUpdate = true; c.headIM.instanceMatrix.needsUpdate = true; }
+      const bob = Math.abs(Math.sin(now / 420 + b.ph)) * .07, sway = Math.sin(now / 640 + b.ph) * .05;
+      dummy.rotation.set(0, b.ph + sway, sway * .6);
+      dummy.position.set(b.x, b.y + .42 * b.sc, b.z); dummy.scale.set(.3 * b.sc, .24 * b.sc, .3 * b.sc);
+      dummy.updateMatrix(); c.legIM.setMatrixAt(i, dummy.matrix);                                  // 腿
+      dummy.position.y = b.y + (1.08 + bob) * b.sc; dummy.scale.set(.92 * b.sc, .72 * b.sc, .62 * b.sc);
+      dummy.updateMatrix(); c.bodyIM.setMatrixAt(i, dummy.matrix);                                 // 軀幹
+      dummy.position.y = b.y + (1.66 + bob) * b.sc; dummy.scale.set(.31 * b.sc, .37 * b.sc, .33 * b.sc);
+      dummy.updateMatrix(); c.headIM.setMatrixAt(i, dummy.matrix);                                 // 頭
+      dummy.position.y = b.y + (1.76 + bob) * b.sc; dummy.scale.set(.335 * b.sc, .3 * b.sc, .355 * b.sc);
+      dummy.updateMatrix(); c.hairIM.setMatrixAt(i, dummy.matrix); });                             // 頭髮
+    c.bodyIM.instanceMatrix.needsUpdate = c.headIM.instanceMatrix.needsUpdate =
+      c.hairIM.instanceMatrix.needsUpdate = c.legIM.instanceMatrix.needsUpdate = true; }
+  // 精緻人物動畫：呼吸/左右張望/手臂微擺（陣頭成員加走路擺臂抬腿）
+  if (anim.people) for (const g of anim.people) { const pt = g.userData.parts; if (!pt) continue;
+    const t = now / 1000 + g.userData.ph, inProc = anim.procession && anim.procession.members.includes(g);
+    if (inProc) { const sw = Math.sin(t * 7.5);
+      pt.armL.rotation.x = sw * .75; pt.armR.rotation.x = -sw * .75;
+      pt.legL.rotation.x = -sw * .55; pt.legR.rotation.x = sw * .55;
+      pt.kneeL.rotation.x = Math.max(0, -sw) * .7; pt.kneeR.rotation.x = Math.max(0, sw) * .7;
+      pt.head.rotation.y = Math.sin(t * 1.4) * .18; }
+    else { pt.torso.scale.y = .34 + Math.sin(t * 1.9) * .008;                                      // 呼吸
+      pt.head.rotation.y = Math.sin(t * .55) * .38; pt.head.rotation.x = Math.sin(t * .8) * .06;  // 張望
+      if (!pt.armL.rotation.x) pt.armL.rotation.x = Math.sin(t * 1.9) * .05;
+      if (!pt.armR.rotation.x) pt.armR.rotation.x = -Math.sin(t * 1.9) * .05; } }
   // LED 廣告牆輪播
   for (const led of anim.led) { led.t -= dt; if (led.t > 0) continue; led.t = 3.2;
     led.i = (led.i + 1) % led.texts.length; const g = led.c.getContext('2d');
