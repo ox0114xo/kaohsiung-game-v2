@@ -19,13 +19,14 @@
  #tl{left:12px;bottom:64px}#tr{right:12px;bottom:64px}
  .touch button{width:60px;height:60px}}
 </style></head><body><div id="app"></div>
-<div class="hud" id="title"><div class="big">高雄發大財 GTA8</div><div class="sub">未來版 · 新崛江 — 85大樓 — 港灣</div></div>
+<div class="hud" id="title"><div class="big">高雄發大財 GTA8</div><div class="sub">未來版 · 新崛江—西子灣—旗津—巨蛋—世運—捷運—高鐵</div></div>
 <div class="hud" id="layer">🌆 最新實況 · 點我看未來</div>
+<div class="hud" id="place" style="top:16px;left:50%;transform:translateX(-50%);background:rgba(10,14,34,.55);border:1px solid rgba(255,215,106,.5);border-radius:999px;padding:7px 16px;font-size:14px;font-weight:800;white-space:nowrap">📍 新崛江</div>
 <div class="hud" id="speed"><b id="kmh">0</b> <span>KM/H</span></div>
 <div class="hud" id="hint">WASD / 方向鍵 駕駛 · 空白煞車 · F 切換三層世界</div>
 <div class="touch" id="tl"><button data-k="left">◀</button><button data-k="right">▶</button></div>
 <div class="touch" id="tr"><button data-k="up">▲</button><button data-k="down">▼</button></div>
-<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -75,7 +76,7 @@ Object.assign(sun.shadow.camera,{left:-95,right:95,top:95,bottom:-95,near:10,far
 sun.shadow.bias=-0.0004;scene.add(sun,sun.target);
 scene.add(new THREE.HemisphereLight(0xc4d4ff,0x8a6a5a,1.45));
 scene.add(new THREE.AmbientLight(0xffe2c4,.6));
-if(!SHOT)new RGBELoader().load('assets/hdri/modern_buildings_night_2k.hdr',t=>{
+if(false)new RGBELoader().load('assets/hdri/modern_buildings_night_2k.hdr',t=>{
  t.mapping=THREE.EquirectangularReflectionMapping;scene.environment=t;});
 
 /* ---------- PBR textures (ambientCG CC0) ---------- */
@@ -97,6 +98,8 @@ const M={
 };
 function box(w,h,d,mat,x=0,y=0,z=0,parent=scene){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
  m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m;}
+const colliders=[];
+function solid(x,z,hw,hd,label=''){colliders.push({x,z,hw,hd,label});}
 function glowSprite(color,scale,opacity=.4){const t=canvasTex(128,128,x=>{
  const g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');
  g.addColorStop(.25,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');
@@ -215,7 +218,7 @@ function building(side,z,i){
  const bases=['#5d5148','#554e45','#63564a','#4c515c','#5a4c40','#554650'];
  const tex=facadeTex(bases[i%bases.length],floors,.42);
  const mat=new THREE.MeshStandardMaterial({map:tex,roughness:.82,emissive:0xffffff,emissiveMap:tex,emissiveIntensity:.16});
- const g=new THREE.Group();g.position.set(side*21.5,0,z);scene.add(g);
+ const g=new THREE.Group();g.position.set(side*21.5,0,z);scene.add(g);solid(side*21.5,z,5.6,6.9,'店家');
  const body=box(d,h,w,mat,0,h/2,0,g);
  box(d+.5,.5,w+.5,M.concrete,0,h+.2,0,g);                                     // parapet
  if(i%3===0){const wt=new THREE.Mesh(new THREE.CylinderGeometry(1.15,1.15,1.7,18),M.metal); // water tower
@@ -248,7 +251,7 @@ const buildings=[];
 for(let i=0;i<9;i++){buildings.push(building(-1,44-i*14.2,i));buildings.push(building(1,37-i*14.2,i+5));}
 /* 新崛江 arch */
 {const arch=new THREE.Group();arch.position.set(0,0,-2);scene.add(arch);
- for(const sx of[-1,1])box(.7,10.5,.7,M.metal,sx*9.6,5.25,0,arch);
+ for(const sx of[-1,1]){box(.7,10.5,.7,M.metal,sx*9.6,5.25,0,arch);solid(sx*9.6,-2,.55,.55,'新崛江拱門柱');}
  const t=signTex('新崛江商圈','#ff2e88');
  const m=new THREE.MeshStandardMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:1.15});
  signMats.push(m);box(20.5,3.1,.5,m,0,10.8,0,arch);
@@ -262,7 +265,7 @@ const towerTex=canvasTex(512,1024,x=>{x.fillStyle='#232b3d';x.fillRect(0,0,512,1
   x.fillStyle=lit?(Math.random()<.7?'#ffd9a0':'#bfe3ff'):'#101827';
   x.fillRect(14+c*35,12+r*22,24,13);}});
 const towerMat=new THREE.MeshStandardMaterial({map:towerTex,emissive:0xffffff,emissiveMap:towerTex,emissiveIntensity:.5,roughness:.35,metalness:.35,envMapIntensity:1});
-box(30,16,26,M.concrete,0,8,0,tower);
+box(30,16,26,M.concrete,0,8,0,tower);solid(-52,-168,15.5,13.5,'85大樓');
 box(21,74,19,towerMat,0,53,0,tower);
 box(15,26,14,towerMat,0,103,0,tower);
 const crown=new THREE.Mesh(new THREE.ConeGeometry(10.5,17,4),new THREE.MeshStandardMaterial({color:0x2c3850,roughness:.3,metalness:.6,emissive:0x6d28d9,emissiveIntensity:.25}));
@@ -357,7 +360,7 @@ const sequinTex=canvasTex(256,256,x=>{x.fillStyle='#241036';x.fillRect(0,0,256,2
 sequinTex.wrapS=sequinTex.wrapT=THREE.RepeatWrapping;sequinTex.repeat.set(5,5);
 function loadChar(file,{parent=scene,pos=[0,0,0],rotY=0,scale=1,anim='Idle',recolor={},sequin=false,onReady=null}={}){
  charsPending++;
- charLoader.load(`assets/characters/${file}.glb`,g=>{
+ charLoader.load(`chars/${file}.glb`,g=>{
   const m=g.scene;m.position.set(...pos);m.rotation.y=rotY;m.scale.setScalar(scale);
   m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;
    o.material=o.material.clone();o.material.metalness=.04;o.material.roughness=.68;
@@ -400,7 +403,7 @@ scooters.forEach((o,i)=>{const st=RIDER_STYLE[i%RIDER_STYLE.length];
 
 /* 豬哥亮 stage: Business Man (CC0) + sequin suit + bowl hair + handheld mic */
 const stage=new THREE.Group();stage.position.set(10.4,0,-30);stage.rotation.y=-Math.PI/2;scene.add(stage);
-box(9,.7,5.5,M.metal,0,.35,0,stage);
+box(9,.7,5.5,M.metal,0,.35,0,stage);solid(10.4,-30,2.9,4.8,'藍寶石歌廳舞台');
 const backTex=signTex('藍寶石歌廳秀','#ffb020');
 const backMat=new THREE.MeshStandardMaterial({map:backTex,emissive:0xffffff,emissiveMap:backTex,emissiveIntensity:.6});
 signMats.push(backMat);box(9.4,3.4,.35,backMat,0,3.6,-2.7,stage);
@@ -496,6 +499,125 @@ for(let i=0;i<7;i++){const sx=i%2?1:-1,z=34-i*16.5;
  streak(sx*6.8,z+5,0xffc98a,13,1.6);
  {const pl=new THREE.PointLight(0xffbe78,42,44,1.7);pl.position.set(sx*8,6.2,z);scene.add(pl);}}
 
+
+/* ---------- 地標擴充：西子灣/旗津/巨蛋/世運/捷運/高鐵 ---------- */
+const PLACES=[['新崛江',0,-10],['藍寶石歌廳 · 豬哥亮',8,-30],['85大樓',-52,-168],['愛情摩天輪 · 港灣',58,-176],
+ ['西子灣',-78,-118],['旗津燈塔',-90,-208],['高雄巨蛋',72,-55],['世運主場館',78,-135],['捷運中央公園站',34,-10],['左營高鐵站',72,62]];
+function roadStrip(w,l,x,z,rot=0){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,l),M.asphalt);
+ m.rotation.x=-Math.PI/2;m.rotation.z=rot;m.position.set(x,.01,z);m.receiveShadow=true;scene.add(m);
+ const line=new THREE.Mesh(new THREE.PlaneGeometry(.35,l),new THREE.MeshBasicMaterial({color:0xffd76a}));
+ line.rotation.x=-Math.PI/2;line.rotation.z=rot;line.position.set(x,.035,z);scene.add(line);}
+roadStrip(14,190,-45,-118,Math.PI/2);   // 西子灣大道 (west)
+roadStrip(14,170,42,-95,Math.PI/2);     // 巨蛋/世運大道 (east, z=-95)
+roadStrip(14,150,40,58,Math.PI/2);      // 高鐵大道
+roadStrip(14,120,-52,-190,Math.PI/2);   // 旗津/港灣道
+roadStrip(14,150,-78,-160,0);           // 西子灣→旗津海岸路
+roadStrip(14,190,72,-40,0);             // 東側縱貫路 巨蛋→世運→高鐵
+function landmarkSign(text,color,x,y,z,w=16,rotY=0){const t=signTex(text,color);
+ const m=new THREE.MeshStandardMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.85});
+ signMats.push(m);const b=box(w,w/4.2,.4,m,x,y,z);b.rotation.y=rotY;return b;}
+function palm(x,z,h=7){const tr=new THREE.Mesh(new THREE.CylinderGeometry(.22,.34,h,8),
+ new THREE.MeshStandardMaterial({color:0x7a5a3a,roughness:.9}));tr.position.set(x,h/2,z);tr.rotation.z=.08;tr.castShadow=true;scene.add(tr);
+ const leafMat=new THREE.MeshStandardMaterial({color:0x1f9d63,roughness:.8,emissive:0x0a4d2c,emissiveIntensity:.35});
+ for(let i=0;i<7;i++){const lf=new THREE.Mesh(new THREE.ConeGeometry(.5,4.6,5),leafMat);
+  const a=i/7*Math.PI*2;lf.position.set(x+Math.cos(a)*1.7,h+.5,z+Math.sin(a)*1.7);
+  lf.rotation.set(Math.sin(a)*1.15,0,-Math.cos(a)*1.15);scene.add(lf);}solid(x,z,.45,.45,'棕櫚樹');}
+/* 西子灣：海灣、堤防、夕陽、英國領事館山丘 */
+{const bay=new THREE.Mesh(new THREE.PlaneGeometry(95,80),
+  new THREE.MeshStandardMaterial({color:0x1a4a72,roughness:.1,metalness:.5,envMapIntensity:1.7,emissive:0x7a2a4d,emissiveIntensity:.28}));
+ bay.rotation.x=-Math.PI/2;bay.position.set(-112,-.18,-118);scene.add(bay);
+ box(3,1.1,74,M.concrete,-66,.55,-118);solid(-66,-118,1.7,37,'西子灣堤防');
+ landmarkSign('西子灣 · 夕陽','#ff8c1a',-78,8.5,-96,20);
+ for(const sx of[-1,1]){box(.8,7,.8,M.metal,-78+sx*9,3.5,-96);solid(-78+sx*9,-96,.6,.6,'西子灣牌樓柱');}
+ const hill=new THREE.Mesh(new THREE.ConeGeometry(20,13,24),
+  new THREE.MeshStandardMaterial({color:0x2c5d3a,roughness:1,emissive:0x12351e,emissiveIntensity:.4}));
+ hill.position.set(-92,6.5,-82);hill.castShadow=true;scene.add(hill);solid(-92,-82,13,13,'英國領事館山丘');
+ const consulate=box(11,5,7,new THREE.MeshStandardMaterial({color:0xb5523c,roughness:.75,emissive:0x5a2418,emissiveIntensity:.35}),-92,14.5,-82);
+ box(12.5,.7,8.5,new THREE.MeshStandardMaterial({color:0x6b3a2a,roughness:.8}),-92,17.3,-82);
+ landmarkSign('英國領事館','#ffd76a',-92,11.5,-77.5,11);
+ for(let i=0;i<7;i++)palm(-70,-92-i*9,6.5+((i*37)%3));
+ const sunBall=glowSprite(0xff9a4d,42,.85);sunBall.position.set(-150,13,-118);scene.add(sunBall);}
+/* 旗津：燈塔、砲台、海產街、渡輪 */
+{const lh=new THREE.Group();lh.position.set(-92,0,-212);scene.add(lh);
+ for(let i=0;i<5;i++){const seg=new THREE.Mesh(new THREE.CylinderGeometry(2.5-i*.28,2.8-i*.28,4.6,18),
+   new THREE.MeshStandardMaterial({color:i%2?0xe11d48:0xf8fafc,roughness:.5,emissive:i%2?0x660011:0x555555,emissiveIntensity:.3}));
+  seg.position.y=2.3+i*4.6;seg.castShadow=true;lh.add(seg);}
+ const lampRoom=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,2,12),
+  new THREE.MeshStandardMaterial({color:0xfff2cf,emissive:0xffe9a8,emissiveIntensity:2.4}));
+ lampRoom.position.y=24;lh.add(lampRoom);
+ const cap=new THREE.Mesh(new THREE.ConeGeometry(2,2.4,12),M.dark);cap.position.y=26.2;lh.add(cap);
+ const lhGlow=glowSprite(0xffe9a8,15,.75);lhGlow.position.y=24;lh.add(lhGlow);solid(-92,-212,3.2,3.2,'旗津燈塔');
+ box(22,4.5,3,M.concrete,-80,2.25,-224);solid(-80,-224,11,1.8,'旗後砲台');
+ landmarkSign('旗津燈塔 · 砲台','#22d3ee',-84,9,-198,19);
+ ['海產街','烤小卷','番薯椪','渡輪站'].forEach((n,i)=>{const x=-66,z=-182-i*11;
+  const t=shopTex(n,true,['#0e7c86','#c2410c','#b5651d','#2456a6'][i]);
+  const m=new THREE.MeshStandardMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.4});
+  const shop=new THREE.Mesh(new THREE.PlaneGeometry(9.5,4),m);shop.position.set(x,2.1,z);shop.rotation.y=Math.PI/2;scene.add(shop);
+  box(2.5,4.6,10,M.concrete,x-1.6,2.3,z);solid(x-1.6,z,1.5,5.2,n);});
+ const ferry=new THREE.Group();ferry.position.set(-108,.4,-188);ferry.rotation.y=.5;scene.add(ferry);
+ box(7,1.6,16,new THREE.MeshStandardMaterial({color:0x2456a6,roughness:.45,metalness:.4}),0,.8,0,ferry);
+ box(5.6,2.4,10,new THREE.MeshStandardMaterial({color:0xf1f5f9,roughness:.5,emissive:0x666666,emissiveIntensity:.25}),0,2.8,0,ferry);
+ landmarkSign('旗津渡輪','#4ade80',-96,6,-188,13);}
+/* 高雄巨蛋 */
+{const dome=new THREE.Mesh(new THREE.SphereGeometry(21,36,18,0,Math.PI*2,0,Math.PI/2),
+  new THREE.MeshPhysicalMaterial({color:0x9fd4ff,roughness:.14,metalness:.35,transparent:true,opacity:.82,envMapIntensity:1.8,emissive:0x1d4ed8,emissiveIntensity:.32}));
+ dome.scale.set(1,.62,1);dome.position.set(78,2.5,-55);dome.castShadow=true;scene.add(dome);
+ const base=new THREE.Mesh(new THREE.CylinderGeometry(21.5,22.5,3.2,36),M.concrete);
+ base.position.set(78,1.6,-55);base.receiveShadow=true;scene.add(base);solid(78,-55,20,20,'高雄巨蛋');
+ for(let i=0;i<10;i++){const a=i/10*Math.PI*2;
+  box(.7,7,.7,M.chrome,78+Math.cos(a)*21,3.5,-55+Math.sin(a)*21);}
+ landmarkSign('高雄巨蛋','#22d3ee',58,9,-55,18,Math.PI/2);
+ const eggGlow=glowSprite(0x38bdf8,34,.28);eggGlow.position.set(78,15,-55);scene.add(eggGlow);}
+/* 世運主場館：龍形太陽能屋頂意象 */
+{const bowl=new THREE.Mesh(new THREE.CylinderGeometry(24,17,8,36,1,true),
+  new THREE.MeshStandardMaterial({color:0xd7dde6,roughness:.4,metalness:.45,side:THREE.DoubleSide,emissive:0x334155,emissiveIntensity:.35}));
+ bowl.position.set(84,4,-138);bowl.castShadow=true;scene.add(bowl);solid(84,-138,22,22,'世運主場館');
+ const field=new THREE.Mesh(new THREE.CircleGeometry(16.5,36),
+  new THREE.MeshStandardMaterial({color:0x1f9d63,roughness:.9,emissive:0x0a4d2c,emissiveIntensity:.45}));
+ field.rotation.x=-Math.PI/2;field.position.set(84,3.2,-138);scene.add(field);
+ const track=new THREE.Mesh(new THREE.RingGeometry(16.5,19.5,36),
+  new THREE.MeshStandardMaterial({color:0xb5523c,roughness:.9}));
+ track.rotation.x=-Math.PI/2;track.position.set(84,3.25,-138);scene.add(track);
+ for(let i=0;i<26;i++){const a=i/26*Math.PI*1.55-Math.PI*.25;
+  const panel=box(4.6,.28,6.5,new THREE.MeshStandardMaterial({color:0x1e3a8a,roughness:.22,metalness:.65,emissive:0x2563eb,emissiveIntensity:.5}),
+   84+Math.cos(a)*23.5,10.5+Math.sin(i/26*Math.PI)*3.5,-138+Math.sin(a)*23.5);
+  panel.rotation.y=-a;panel.rotation.z=.28;}
+ landmarkSign('世運主場館','#4ade80',60,9,-138,18,Math.PI/2);}
+/* 捷運高架 + 列車 + 中央公園站 */
+const mrtTrain=new THREE.Group();scene.add(mrtTrain);
+{box(3.4,.8,230,M.concrete,36,8.6,-20);
+ for(let z=-125;z<=85;z+=17){box(1.1,8.4,1.1,M.concrete,36,4.2,z);solid(36,z,.8,.8,'捷運橋墩');}
+ box(7,1,34,M.tiles,36,7.6,-10);box(8.5,.5,36,new THREE.MeshStandardMaterial({color:0x0e7c86,roughness:.4,metalness:.4,emissive:0x064e4a,emissiveIntensity:.5}),36,12.6,-10);
+ for(const dz of[-16,16])box(.8,5,.8,M.metal,36,10,-10+dz);
+ solid(36,-10,3.8,17,'捷運中央公園站');
+ landmarkSign('捷運中央公園站','#0e9b8a',31.5,10.5,-10,15,-Math.PI/2);
+ const trainMat=new THREE.MeshPhysicalMaterial({color:0xf1f5f9,roughness:.22,metalness:.35,clearcoat:.8,emissive:0x555555,emissiveIntensity:.22});
+ const stripe=new THREE.MeshStandardMaterial({color:0xe11d48,emissive:0x9f1239,emissiveIntensity:.7,roughness:.35});
+ for(let i=0;i<3;i++){box(2.9,2.9,13,trainMat,0,0,i*14,mrtTrain);
+  box(3.0,.65,13.1,stripe,0,-.45,i*14,mrtTrain);
+  box(2.95,1.0,12.6,new THREE.MeshStandardMaterial({color:0x164e63,emissive:0x0e7490,emissiveIntensity:.8,roughness:.2}),0,.65,i*14,mrtTrain);}
+ mrtTrain.position.set(36,10.6,-90);}
+/* 左營高鐵站 + 列車 */
+const hsrTrain=new THREE.Group();scene.add(hsrTrain);
+{box(26,7,34,new THREE.MeshStandardMaterial({color:0xe2e8f0,roughness:.35,metalness:.3,emissive:0x475569,emissiveIntensity:.3}),84,3.5,62);
+ solid(84,62,13.5,17.5,'左營高鐵站');
+ const canopy=new THREE.Mesh(new THREE.CylinderGeometry(17,17,36,24,1,true,0,Math.PI),
+  new THREE.MeshPhysicalMaterial({color:0xbae6fd,roughness:.15,metalness:.3,transparent:true,opacity:.55,side:THREE.DoubleSide,envMapIntensity:1.5}));
+ canopy.rotation.z=Math.PI/2;canopy.rotation.y=Math.PI/2;canopy.position.set(84,7.5,62);scene.add(canopy);
+ landmarkSign('左營高鐵站','#ff8c1a',69,10,62,18,Math.PI/2);
+ box(4,.8,150,M.concrete,64,7.8,30);
+ for(let z=-35;z<=95;z+=18){box(1.2,7.6,1.2,M.concrete,64,3.8,z);solid(64,z,.85,.85,'高鐵橋墩');}
+ const bodyMat=new THREE.MeshPhysicalMaterial({color:0xf8fafc,roughness:.18,metalness:.3,clearcoat:1,emissive:0x666666,emissiveIntensity:.22});
+ const orange=new THREE.MeshStandardMaterial({color:0xf97316,emissive:0x9a3412,emissiveIntensity:.75,roughness:.3});
+ for(let i=0;i<4;i++){box(3.1,3.1,17,bodyMat,0,0,i*18,hsrTrain);
+  box(3.2,.8,17.1,orange,0,-.7,i*18,hsrTrain);
+  box(3.15,1.0,16.6,new THREE.MeshStandardMaterial({color:0x1e293b,emissive:0x334155,emissiveIntensity:.7}),0,.7,i*18,hsrTrain);}
+ const nose=new THREE.Mesh(new THREE.ConeGeometry(1.55,7,18),bodyMat);
+ nose.rotation.x=-Math.PI/2;nose.scale.set(1,1,.72);nose.position.set(0,0,-12);hsrTrain.add(nose);
+ hsrTrain.position.set(64,9.8,-20);}
+/* 85大樓入口牌 */
+landmarkSign('85大樓','#a855f7',-36,8,-150,15,.6);
+
 /* ---------- three layers ---------- */
 const LAYER_NAMES=['🌆 最新實況 · 點我看未來','🚧 未來進行 · 點我看夢想','✨ 夢想復興 · 發大財！'];
 function applyLayer(){
@@ -537,7 +659,7 @@ let speed=0,heading=0;
 const camPos=new THREE.Vector3(10,7,58);
 const VIEWS={street:{p:[9.5,5.2,56],l:[-4,4,-40]},tower:{p:[16,9,-58],l:[-52,58,-168]},
  harbor:{p:[-14,7,-96],l:[58,26,-176]},stage:{p:[-4,4.6,-13],l:[10.4,2.6,-30]},pig:{p:[-3.5,4.2,-15],l:[10.4,2.2,-30]},npc:{p:[5.5,2.1,8],l:[-11,1.3,-4]},audience:{p:[0,2.4,-30],l:[8,1.8,-30]},
- hero:{p:[5.5,4.4,44],l:[-7,8,-70]}};
+ hero:{p:[5.5,4.4,44],l:[-7,8,-70]},sizihwan:{p:[-48,9,-92],l:[-86,7,-120]},cijin:{p:[-62,10,-182],l:[-92,14,-212]},dome:{p:[42,10,-30],l:[78,10,-55]},stadium:{p:[46,12,-112],l:[84,7,-138]},mrt:{p:[18,8,14],l:[36,10,-14]},hsr:{p:[42,10,38],l:[76,9,62]}};
 let view=SHOT?(VIEWS[Q.get('view')]||null):null; // view 只給截圖；玩家開連結直接跟車可動
 function exitView(){if(!view)return;view=null;
  camPos.set(player.position.x+Math.sin(heading)*11.5,5.4,player.position.z+Math.cos(heading)*11.5);}
@@ -573,10 +695,35 @@ function animate(){requestAnimationFrame(animate);
  if(keys[' '])speed*=Math.pow(.02,dt);
  if(left||right)heading+=((left?1:0)-(right?1:0))*dt*(Math.abs(speed)>.4?1.15*Math.sign(speed)*Math.min(1,Math.abs(speed)/9):.55);
  player.rotation.y=heading;
- player.position.x+=Math.sin(heading)*speed*dt*-1;
- player.position.z+=Math.cos(heading)*speed*dt*-1;
- player.position.x=THREE.MathUtils.clamp(player.position.x,-13,13);
- player.position.z=THREE.MathUtils.clamp(player.position.z,-150,64);
+ /* 物理：子步進防高速穿模 + 圓形車身 vs AABB 建物/地標碰撞推擠 */
+ {const steps=Math.max(1,Math.ceil(Math.abs(speed*dt)/.32)),sdt=dt/steps,R=1.18;
+  for(let st=0;st<steps;st++){
+   player.position.x+=Math.sin(heading)*speed*sdt*-1;
+   player.position.z+=Math.cos(heading)*speed*sdt*-1;
+   player.position.x=THREE.MathUtils.clamp(player.position.x,-108,108);
+   player.position.z=THREE.MathUtils.clamp(player.position.z,-242,92);
+   for(const c of colliders){
+    const dx=player.position.x-c.x,dz=player.position.z-c.z;
+    const px=c.hw+R-Math.abs(dx),pz=c.hd+R-Math.abs(dz);
+    if(px>0&&pz>0){ // 撞上：沿最小穿透軸推出，速度衰減不穿牆
+     if(px<pz)player.position.x=c.x+Math.sign(dx||1)*(c.hw+R);
+     else player.position.z=c.z+Math.sign(dz||1)*(c.hd+R);
+     if(Math.abs(speed)>2)speed*=.32; else speed*=.6;
+    }}
+   for(const o of [...traffic,...scooters]){ // 動態車輛碰撞
+    const dx=player.position.x-o.m.position.x,dz=player.position.z-o.m.position.z;
+    const d2=dx*dx+dz*dz,rr=o.m===undefined?2:2.35;
+    if(d2<rr*rr&&d2>.0001){const d=Math.sqrt(d2);
+     player.position.x=o.m.position.x+dx/d*rr;player.position.z=o.m.position.z+dz/d*rr;
+     if(Math.abs(speed)>2)speed*=.4;}
+   }
+  }}
+ /* 地點 HUD：最近地標 */
+ {let best='高雄市區',bd=1e9;for(const [n,x,z] of PLACES){
+   const d=(player.position.x-x)**2+(player.position.z-z)**2;if(d<bd){bd=d;best=n;}}
+  const el=document.getElementById('place');
+  const label='📍 '+(bd<3600?best:'高雄 · 前往地標探索');
+  if(el.textContent!==label)el.textContent=label;}
  document.getElementById('kmh').textContent=Math.abs(Math.round(speed*3.6));
  traffic.forEach(o=>{o.m.position.z+=o.dir*o.sp*dt;
   if(o.m.position.z>72)o.m.position.z=-150;if(o.m.position.z<-158)o.m.position.z=64;});
@@ -585,6 +732,8 @@ function animate(){requestAnimationFrame(animate);
   o.m.rotation.z=Math.sin(t*7+o.ph)*.035;
   if(o.m.position.z>72)o.m.position.z=-150;if(o.m.position.z<-158)o.m.position.z=64;});
  wheel.rotation.z+=dt*(layer===2?.16:.07);
+ mrtTrain.position.z=((t*16+90)%250)-150;
+ hsrTrain.position.z=((t*34+40)%260)-110;
  cabins.forEach(c=>c.rotation.z=-wheel.rotation.z);
  pigGroup.rotation.y=Math.sin(t*1.1)*.22;
  mixers.forEach(m=>m.update(dt));
