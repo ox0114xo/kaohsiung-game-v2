@@ -15,7 +15,7 @@
  #tl{left:16px;bottom:84px} #tr{right:16px;bottom:150px;flex-direction:column}
  @media(max-width:640px){#title{top:10px;left:14px}#title .big{font-size:18px;letter-spacing:1px}#title .sub{font-size:10px;letter-spacing:1px}
  #layer{bottom:10px;font-size:13px;padding:8px 14px;white-space:nowrap;max-width:92vw}
- #speed{right:16px;bottom:86px}#speed b{font-size:28px}
+ #speed{right:12px;top:58px;bottom:auto;background:rgba(10,14,34,.55);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:4px 14px}#speed b{font-size:26px}
  #tl{left:12px;bottom:64px}#tr{right:12px;bottom:64px}
  .touch button{width:60px;height:60px}}
 </style></head><body><div id="app"></div>
@@ -25,7 +25,7 @@
 <div class="hud" id="hint">WASD / 方向鍵 駕駛 · 空白煞車 · F 切換三層世界</div>
 <div class="touch" id="tl"><button data-k="left">◀</button><button data-k="right">▶</button></div>
 <div class="touch" id="tr"><button data-k="up">▲</button><button data-k="down">▼</button></div>
-<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -41,10 +41,10 @@ const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-per
 renderer.setPixelRatio(SHOT?0.75:Math.min(devicePixelRatio,innerWidth<820?1.5:2));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.02;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.28;
 document.getElementById('app').appendChild(renderer.domElement);
 const scene=new THREE.Scene();
-scene.fog=new THREE.FogExp2(0x3a3566,0.0021);
+scene.fog=new THREE.FogExp2(0x4a4478,0.0013);
 const camera=new THREE.PerspectiveCamera(innerWidth<innerHeight?74:55,innerWidth/innerHeight,.1,900);
 
 /* ---------- sky: gradient dome + sun glow + clouds ---------- */
@@ -68,14 +68,14 @@ for(let i=0;i<9;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(340,120),
  m.position.set(-320+Math.random()*640,120+Math.random()*90,-430-Math.random()*160);scene.add(m);}
 
 /* ---------- lights + HDRI environment ---------- */
-const sun=new THREE.DirectionalLight(0xffc38a,1.7);
+const sun=new THREE.DirectionalLight(0xffc38a,2.3);
 sun.position.set(-90,55,-160);sun.castShadow=true;
 sun.shadow.mapSize.set(SHOT?1024:2048,SHOT?1024:2048);
 Object.assign(sun.shadow.camera,{left:-95,right:95,top:95,bottom:-95,near:10,far:480});
 sun.shadow.bias=-0.0004;scene.add(sun,sun.target);
-scene.add(new THREE.HemisphereLight(0xa8bcff,0x55404a,.75));
-scene.add(new THREE.AmbientLight(0xffe2c4,.22));
-if(false)new RGBELoader().load('assets/hdri/modern_buildings_night_2k.hdr',t=>{
+scene.add(new THREE.HemisphereLight(0xc4d4ff,0x8a6a5a,1.45));
+scene.add(new THREE.AmbientLight(0xffe2c4,.6));
+if(!SHOT)new RGBELoader().load('assets/hdri/modern_buildings_night_2k.hdr',t=>{
  t.mapping=THREE.EquirectangularReflectionMapping;scene.environment=t;});
 
 /* ---------- PBR textures (ambientCG CC0) ---------- */
@@ -85,9 +85,9 @@ function pbr(name,rx,ry){const base=`assets/textures/${name}/${name}_1K-JPG_`;
  const map=m('Color');map.colorSpace=THREE.SRGBColorSpace;
  return {map,normalMap:m('NormalGL'),roughnessMap:m('Roughness')};}
 const M={
- asphalt:new THREE.MeshStandardMaterial({...pbr('Asphalt016',3,26),color:0xa8aeb8,roughness:1,metalness:0,envMapIntensity:.28}),
- asphalt2:new THREE.MeshStandardMaterial({...pbr('Asphalt012',8,8),color:0x6a707c,roughness:1,envMapIntensity:.1}),
- pave:new THREE.MeshStandardMaterial({...pbr('PavingStones128',6,30),color:0x8a857c,roughness:1,envMapIntensity:.12}),
+ asphalt:new THREE.MeshStandardMaterial({...pbr('Asphalt016',3,26),color:0xd6dbe4,roughness:1,metalness:0,envMapIntensity:.4,emissive:0x2c3242,emissiveIntensity:.55}),
+ asphalt2:new THREE.MeshStandardMaterial({...pbr('Asphalt012',8,8),color:0xaab2c0,roughness:1,envMapIntensity:.25,emissive:0x262c3c,emissiveIntensity:.5}),
+ pave:new THREE.MeshStandardMaterial({...pbr('PavingStones128',6,30),color:0xcac2b2,roughness:1,envMapIntensity:.3,emissive:0x332e26,emissiveIntensity:.45}),
  concrete:new THREE.MeshStandardMaterial({...pbr('Concrete034',2,2),roughness:.9}),
  tiles:new THREE.MeshStandardMaterial({...pbr('Tiles101',4,4),roughness:.35,envMapIntensity:.7}),
  metal:new THREE.MeshStandardMaterial({...pbr('MetalPlates013',2,2),roughness:.45,metalness:.75,envMapIntensity:1}),
@@ -314,7 +314,7 @@ function car(color,withBeam=false){const g=new THREE.Group();
  s.lineTo(2.1,.9);s.quadraticCurveTo(2.38,.82,2.32,.4);s.lineTo(2.2,.3);s.lineTo(-2.15,.3);s.closePath();
  const geo=new THREE.ExtrudeGeometry(s,{depth:1.62,bevelEnabled:true,bevelThickness:.14,bevelSize:.13,bevelSegments:3,steps:1});
  geo.translate(0,0,-.81);
- const paint=new THREE.MeshPhysicalMaterial({color,roughness:.24,metalness:.25,clearcoat:1,clearcoatRoughness:.12,envMapIntensity:1.5});
+ const paint=new THREE.MeshPhysicalMaterial({color,roughness:.24,metalness:.25,clearcoat:1,clearcoatRoughness:.12,envMapIntensity:1.5,emissive:color,emissiveIntensity:.22});
  const body=new THREE.Mesh(geo,paint);body.rotation.y=Math.PI/2;body.castShadow=true;g.add(body);
  const cabin=box(1.52,.52,1.9,M.glass,0,1.16,.12,g);cabin.rotation.x=.04;
  const wheelG=new THREE.CylinderGeometry(.36,.36,.27,24);
@@ -328,10 +328,10 @@ function car(color,withBeam=false){const g=new THREE.Group();
   const tl=box(.5,.15,.08,new THREE.MeshStandardMaterial({color:0xff2233,emissive:0xff1a2e,emissiveIntensity:2.6}),sx*.56,.78,2.32,g);
   const gl=glowSprite(0xffe9a8,1.7,.4);gl.position.set(sx*.58,.72,-2.5);g.add(gl);
   const rg=glowSprite(0xff2a3a,1.4,.38);rg.position.set(sx*.56,.78,2.55);g.add(rg);}
- if(withBeam){const beam=new THREE.SpotLight(0xffe2b0,18,42,.46,.55,1.6);
+ if(withBeam){const beam=new THREE.SpotLight(0xffe2b0,90,65,.58,.6,1.4);
  beam.position.set(0,.8,-2.2);beam.target.position.set(0,0,-24);g.add(beam,beam.target);}
  return g;}
-const player=car(0xb3122e,true);player.position.set(2.6,0,40);scene.add(player);
+const player=car(0xe11d48,true);player.position.set(2.6,0,40);scene.add(player);
 const traffic=[];
 [[0x2456a6,-3.4,-16,1],[0xe8e8ec,-3.4,14,1],[0x22262e,5.6,-52,-1],[0xf2b705,5.6,-96,-1],[0x0e7c86,-3.4,-64,1]]
 .forEach(([c,x,z,dir])=>{const m=car(c);m.position.set(x,0,z);if(dir>0)m.rotation.y=Math.PI;
@@ -357,7 +357,7 @@ const sequinTex=canvasTex(256,256,x=>{x.fillStyle='#241036';x.fillRect(0,0,256,2
 sequinTex.wrapS=sequinTex.wrapT=THREE.RepeatWrapping;sequinTex.repeat.set(5,5);
 function loadChar(file,{parent=scene,pos=[0,0,0],rotY=0,scale=1,anim='Idle',recolor={},sequin=false,onReady=null}={}){
  charsPending++;
- charLoader.load(`chars/${file}.glb`,g=>{
+ charLoader.load(`assets/characters/${file}.glb`,g=>{
   const m=g.scene;m.position.set(...pos);m.rotation.y=rotY;m.scale.setScalar(scale);
   m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;
    o.material=o.material.clone();o.material.metalness=.04;o.material.roughness=.68;
@@ -492,9 +492,9 @@ loadProp('modular_street_seating',[[11.8,-58,-Math.PI/2],[-11.8,-6,Math.PI/2]],1
 loadProp('exterior_aircon_unit',[[15.6,10,-Math.PI/2,1.1],[-15.6,-20,Math.PI/2,1.1],[15.6,-44,-Math.PI/2,1.1]],1);
 /* lamp glows + a few real point lights */
 for(let i=0;i<7;i++){const sx=i%2?1:-1,z=34-i*16.5;
- const gl=glowSprite(0xffc98a,4.2,.26);gl.position.set(sx*8.2,6.4,z);scene.add(gl);
+ const gl=glowSprite(0xffc98a,5.5,.42);gl.position.set(sx*8.2,6.4,z);scene.add(gl);
  streak(sx*6.8,z+5,0xffc98a,13,1.6);
- if(i===2||i===5){const pl=new THREE.PointLight(0xffbe78,16,34,1.9);pl.position.set(sx*8,6.2,z);scene.add(pl);}}
+ {const pl=new THREE.PointLight(0xffbe78,42,44,1.7);pl.position.set(sx*8,6.2,z);scene.add(pl);}}
 
 /* ---------- three layers ---------- */
 const LAYER_NAMES=['🌆 最新實況 · 點我看未來','🚧 未來進行 · 點我看夢想','✨ 夢想復興 · 發大財！'];
@@ -513,9 +513,9 @@ function applyLayer(){
  wheelMat.emissiveIntensity=dream?1.1:prog?.55:.3;
  stringGroup.visible=dream;
  streaks.forEach(s=>s.material.opacity=dream?.46:prog?.38:.3);
- sun.intensity=dream?1.45:1.7; sun.color.set(dream?0xff9a7a:0xffb37a);
+ sun.intensity=dream?2.0:2.3; sun.color.set(dream?0xff9a7a:0xffb37a);
  scene.fog.color.set(dream?0x241a4d:0x2a2a55);
- renderer.toneMappingExposure=dream?1.1:1.02;}
+ renderer.toneMappingExposure=dream?1.36:1.28;}
 applyLayer();
 const layerBtn=document.getElementById('layer');
 layerBtn.onclick=()=>{layer=(layer+1)%3;applyLayer();};
@@ -554,7 +554,7 @@ const finalPass=new ShaderPass({uniforms:{tDiffuse:{value:null},time:{value:0}},
  fragmentShader:`varying vec2 vUv;uniform sampler2D tDiffuse;uniform float time;
   void main(){vec2 d=vUv-.5;float r=length(d);
    vec3 c=texture2D(tDiffuse,vUv).rgb;
-   c*=1.-smoothstep(.6,1.,r)*.26;
+   c*=1.-smoothstep(.6,1.,r)*.12;
    float g=fract(sin(dot(vUv*vec2(1234.,876.)+time,vec2(12.9898,78.233)))*43758.5453);
    c+=(g-.5)*.028;
    gl_FragColor=vec4(c,1.);}`});
