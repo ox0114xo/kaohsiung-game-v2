@@ -10,9 +10,14 @@
  #layer{left:50%;bottom:22px;transform:translateX(-50%);pointer-events:auto;cursor:pointer;background:rgba(10,14,34,.55);border:1px solid rgba(255,215,106,.55);border-radius:999px;padding:10px 22px;font-size:15px;font-weight:700;backdrop-filter:blur(8px)}
  #speed{right:22px;bottom:18px;text-align:right} #speed b{font-size:40px} #speed span{font-size:11px;opacity:.8}
  #hint{left:20px;bottom:20px;font-size:12px;opacity:.75}
- .touch{position:fixed;z-index:11;display:none;gap:10px} .touch button{width:58px;height:58px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(10,14,34,.5);color:#fff;font-size:20px}
+ .touch{position:fixed;z-index:11;display:none;gap:10px;touch-action:none} .touch button{width:62px;height:62px;border-radius:50%;border:1px solid rgba(255,255,255,.45);background:rgba(10,14,34,.55);color:#fff;font-size:22px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent} .touch button.on{background:rgba(255,183,92,.75);transform:scale(.94)}
  @media(pointer:coarse){.touch{display:flex}#hint{display:none}}
  #tl{left:16px;bottom:84px} #tr{right:16px;bottom:150px;flex-direction:column}
+ @media(max-width:640px){#title{top:10px;left:14px}#title .big{font-size:18px;letter-spacing:1px}#title .sub{font-size:10px;letter-spacing:1px}
+ #layer{bottom:10px;font-size:13px;padding:8px 14px;white-space:nowrap;max-width:92vw}
+ #speed{right:16px;bottom:86px}#speed b{font-size:28px}
+ #tl{left:12px;bottom:64px}#tr{right:12px;bottom:64px}
+ .touch button{width:60px;height:60px}}
 </style></head><body><div id="app"></div>
 <div class="hud" id="title"><div class="big">高雄發大財 GTA8</div><div class="sub">未來版 · 新崛江 — 85大樓 — 港灣</div></div>
 <div class="hud" id="layer">🌆 最新實況 · 點我看未來</div>
@@ -40,7 +45,7 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1
 document.getElementById('app').appendChild(renderer.domElement);
 const scene=new THREE.Scene();
 scene.fog=new THREE.FogExp2(0x3a3566,0.0021);
-const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,900);
+const camera=new THREE.PerspectiveCamera(innerWidth<innerHeight?74:55,innerWidth/innerHeight,.1,900);
 
 /* ---------- sky: gradient dome + sun glow + clouds ---------- */
 const sky=new THREE.Mesh(new THREE.SphereGeometry(760,32,18),new THREE.ShaderMaterial({
@@ -517,20 +522,27 @@ layerBtn.onclick=()=>{layer=(layer+1)%3;applyLayer();};
 
 /* ---------- driving ---------- */
 const keys={};
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))exitView();
  if(e.key.toLowerCase()==='f'){layer=(layer+1)%3;applyLayer();}});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 document.querySelectorAll('.touch button').forEach(b=>{
- const k=b.dataset.k,on=e=>{e.preventDefault();keys[k]=true;},off=()=>keys[k]=false;
- b.addEventListener('touchstart',on);b.addEventListener('touchend',off);
- b.addEventListener('mousedown',on);b.addEventListener('mouseup',off);});
+ const k=b.dataset.k;
+ const on=e=>{e.preventDefault();keys[k]=true;b.classList.add('on');exitView();
+   try{b.setPointerCapture(e.pointerId)}catch(_){}};
+ const off=e=>{keys[k]=false;b.classList.remove('on');};
+ b.addEventListener('pointerdown',on);
+ b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);
+ b.addEventListener('contextmenu',e=>e.preventDefault());});
 let speed=0,heading=0;
 const camPos=new THREE.Vector3(10,7,58);
 const VIEWS={street:{p:[9.5,5.2,56],l:[-4,4,-40]},tower:{p:[16,9,-58],l:[-52,58,-168]},
- harbor:{p:[-14,7,-96],l:[58,26,-176]},stage:{p:[1.5,3.2,-19],l:[10.4,2.6,-30]},pig:{p:[5.4,2.7,-30],l:[10.4,2.2,-30]},npc:{p:[5.5,2.1,8],l:[-11,1.3,-4]},audience:{p:[0,2.4,-30],l:[8,1.8,-30]},
+ harbor:{p:[-14,7,-96],l:[58,26,-176]},stage:{p:[-4,4.6,-13],l:[10.4,2.6,-30]},pig:{p:[-3.5,4.2,-15],l:[10.4,2.2,-30]},npc:{p:[5.5,2.1,8],l:[-11,1.3,-4]},audience:{p:[0,2.4,-30],l:[8,1.8,-30]},
  hero:{p:[5.5,4.4,44],l:[-7,8,-70]}};
-const view=VIEWS[Q.get('view')]||null;
+let view=SHOT?(VIEWS[Q.get('view')]||null):null; // view 只給截圖；玩家開連結直接跟車可動
+function exitView(){if(!view)return;view=null;
+ camPos.set(player.position.x+Math.sin(heading)*11.5,5.4,player.position.z+Math.cos(heading)*11.5);}
 if(view){camera.position.set(...view.p);camera.lookAt(...view.l);player.position.set(2.6,0,24);}
+else{player.position.set(2.6,0,-6);camPos.set(2.6,6.2,9);} // 預設街道上看得到車與豬哥亮舞台方向
 
 /* ---------- post: bloom + vignette/grain ---------- */
 const composer=new EffectComposer(renderer);
@@ -547,7 +559,7 @@ const finalPass=new ShaderPass({uniforms:{tDiffuse:{value:null},time:{value:0}},
    c+=(g-.5)*.028;
    gl_FragColor=vec4(c,1.);}`});
 composer.addPass(finalPass);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.fov=innerWidth<innerHeight?74:55;camera.updateProjectionMatrix();
  renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);});
 
 const clock=new THREE.Clock();let frames=0;
@@ -559,7 +571,7 @@ function animate(){requestAnimationFrame(animate);
  if(up)speed=Math.min(speed+26*dt,34);else if(down)speed=Math.max(speed-30*dt,-9);
  else speed*=Math.pow(.32,dt);
  if(keys[' '])speed*=Math.pow(.02,dt);
- if(Math.abs(speed)>.4)heading+=((left?1:0)-(right?1:0))*dt*1.15*Math.sign(speed)*Math.min(1,Math.abs(speed)/9);
+ if(left||right)heading+=((left?1:0)-(right?1:0))*dt*(Math.abs(speed)>.4?1.15*Math.sign(speed)*Math.min(1,Math.abs(speed)/9):.55);
  player.rotation.y=heading;
  player.position.x+=Math.sin(heading)*speed*dt*-1;
  player.position.z+=Math.cos(heading)*speed*dt*-1;
